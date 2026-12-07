@@ -1,26 +1,109 @@
 @import "tailwindcss";
 
+/*
+ * Design tokens. The palette is the Impact Driver product palette (same names as the Impact Driver
+ * Tailwind config), so screens here and in the main product use the same colour values.
+ * Everything else (neutral, red, emerald) comes from the default Tailwind scales.
+ */
+/* Screens shorter than this are mostly laptops with a browser toolbar on top. Used to tighten the sign in card. */
+@custom-variant short (@media (max-height: 700px));
+
+@theme {
+  --color-primary-50: #fafafa;
+  --color-primary-300: #aab0d0; /* secondary text on the navy sidebar, passes AA there */
+  --color-primary-500: #ebae82; /* warm accent */
+  --color-primary-600: #676f9d;
+  --color-primary-700: #2d3250;
+  --color-primary-800: #424769;
+  --color-primary-850: #1e2844; /* sidebar hover */
+  --color-primary-900: #161e31;
+
+  --color-canvas: #f4f5f9; /* dashboard page background */
+
+  /* NUPRC GHG reporting module. It now uses Impact Driver's own palette and dashboard layout (navy menu, pale canvas), so the
+     two products look like one. The token names stay separate so the module can still be restyled on its own. */
+  --color-ghg-50: #e9ecf5;
+  --color-ghg-700: #2d3250;
+  --color-ghg-800: #1e2844;
+  --color-ghg-canvas: #f4f5f9;
+
+  --shadow-menu: 0 4px 16px rgb(22 30 49 / 0.16);
+
+  --font-sans: var(--font-poppins), system-ui, sans-serif;
+}
+
 :root {
   --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --foreground: #111827;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+}
+
+/*
+ * Scrollbars. A thin bar with a rounded thumb, no track and no arrow buttons, so it does not look like a grey strip on a navy
+ * menu. "scrollbar-rail" is for the dark menu, "scrollbar-page" for the pale page area. Chrome, Edge and Safari are styled
+ * with the -webkit rules (the only way to remove the arrow buttons); Firefox uses the standard properties.
+ */
+.scrollbar-rail::-webkit-scrollbar,
+.scrollbar-page::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.scrollbar-rail::-webkit-scrollbar-track,
+.scrollbar-page::-webkit-scrollbar-track,
+.scrollbar-rail::-webkit-scrollbar-corner,
+.scrollbar-page::-webkit-scrollbar-corner {
+  background: transparent;
+}
+.scrollbar-rail::-webkit-scrollbar-button,
+.scrollbar-page::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+.scrollbar-rail::-webkit-scrollbar-thumb {
+  background: var(--color-primary-600);
+  border-radius: 9999px;
+}
+.scrollbar-rail::-webkit-scrollbar-thumb:hover {
+  background: var(--color-primary-300);
+}
+.scrollbar-page::-webkit-scrollbar-thumb {
+  background: var(--color-gray-300);
+  border-radius: 9999px;
+}
+.scrollbar-page::-webkit-scrollbar-thumb:hover {
+  background: var(--color-gray-500);
+}
+@supports (-moz-appearance: none) {
+  .scrollbar-rail {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-primary-600) transparent;
+  }
+  .scrollbar-page {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-gray-400) transparent;
+  }
+}
+
+/* Visible keyboard focus everywhere, using the accent. In the base layer so a utility can override it. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-primary-600);
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

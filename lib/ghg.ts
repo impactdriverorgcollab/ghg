@@ -1,0 +1,645 @@
+import { ApiFailure } from "./api";
+
+/** Calls to the NUPRC GHG reporting module (/api/v1/ghg). It shares sign-in with the rest of the platform. */
+const API = process.env.NEXT_PUBLIC_API_URL ?? "";
+
+/** What the person should see as the name of this product. One place to change it. */
+export const GHG_PLATFORM_NAME = "GHG Reporting";
+
+export interface Issue {
+  field: string;
+  severity: "error" | "warning";
+  message: string;
+  clause: string;
+}
+
+/** A refusal from the server, with the list of problems found in what was entered. */
+export class GhgFailure extends ApiFailure {
+  constructor(message: string, status: number, public issues: Issue[] = []) {
+    super(message, status);
+  }
+}
+
+async function call<T>(token: string, path: string, init: RequestInit = {}): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`${API}/ghg${path}`, {
+      ...init,
+      headers: { Accept: "application/json", "Content-Type": "application/json", Authorization: `Bearer ${token}`, ...init.headers },
+    });
+  } catch {
+    throw new GhgFailure("We could not reach the server. Check your connection and try again.", 0);
+  }
+  let body: unknown = null;
+  try {
+    body = await res.json();
+  } catch {
+    // empty body
+  }
+  if (!res.ok) {
+    const b = body as { message?: string; issues?: Issue[] } | null;
+    throw new GhgFailure(b?.message ?? "Something went wrong. Try again.", res.status, Array.isArray(b?.issues) ? b!.issues : []);
+  }
+  return body as T;
+}
+
+const qs = (o: Record<string, string | number | undefined | null>) => {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(o)) if (v !== undefined && v !== null && v !== "") p.set(k, String(v));
+  const s = p.toString();
+  return s ? `?${s}` : "";
+};
+
+// ---------------------------------------------------------------- types
+
+export type GhgRole = "ghg_admin" | "data_entry" | "reviewer" | "approver" | "read_only";
+export const GHG_ROLE_LABELS: Record<GhgRole, string> = {
+  ghg_admin: "GHG administrator",
+  data_entry: "Data entry",
+  reviewer: "Reviewer",
+  approver: "Approver",
+  read_only: "Read-only",
+};
+
+export interface GhgAccess {
+  isAdmin: boolean;
+  roles: { role: GhgRole; companyId: string | null }[];
+}
+export interface Company {
+  id: string;
+  name: string;
+  abbreviation: string;
+}
+export interface Facility {
+  id: string;
+  name: string;
+  facility_type: string;
+  latitude: number | null;
+  longitude: number | null;
+  active: boolean;
+  field_name: string;
+  terrain: string;
+  concession: string;
+  company_id: string;
+  company_name: string;
+  company_abbreviation: string;
+}
+export interface FacilityInput {
+  concessionReference: string;
+  fieldName: string;
+  terrain: string;
+  name: string;
+  facilityType: string;
+  latitude?: string;
+  longitude?: string;
+}
+export interface Source {
+  id: string;
+  source_category: string;
+  equipment_type: string;
+  quantity: number | null;
+  segment: string | null;
+  pollutants: string[];
+  quantification_method: string | null;
+  uncertainty_pct: number | null;
+  uncertainty_rating: string | null;
+}
+export interface SourceInput {
+  sourceCategory: string;
+  equipmentType: string;
+  quantity?: string;
+  segment?: string;
+  pollutants?: string[];
+  quantificationMethod?: string;
+  uncertaintyPct?: string;
+  uncertaintyRating?: string;
+}
+export interface EmissionRow {
+  id: string;
+  facility_id: string;
+  facility_name: string;
+  year: number;
+  month: number;
+  activity: string | null;
+  sub_segment: string | null;
+  framework_adopted: string | null;
+  emission_category: string;
+  emission_source: string;
+  co2: number | null;
+  ch4: number | null;
+  n2o: number | null;
+  total: number | null;
+  total_overridden: boolean;
+  total_override_reason: string | null;
+  comments: string | null;
+  evidence_tag: string | null;
+  submission_id: string | null;
+}
+export interface EmissionInput {
+  facilityId: string;
+  year: string;
+  month: string;
+  activity?: string;
+  subSegment?: string;
+  frameworkAdopted?: string;
+  emissionCategory: string;
+  emissionSource: string;
+  co2?: string;
+  ch4?: string;
+  n2o?: string;
+  total?: string;
+  totalOverrideReason?: string;
+  comments?: string;
+  evidenceTag?: string;
+}
+export interface ListItem {
+  value: string;
+  label?: string;
+  number?: number;
+}
+export interface FormDefinition {
+  template: { code: string; version: string; title: string };
+  part: string;
+  fields: { field_id: string; label: string; list_name?: string }[];
+  lists: Record<string, ListItem[]>;
+}
+export interface QuarterSummary {
+  year: number;
+  quarter: number;
+  totalTco2e: number;
+  facilities: {
+    id: string;
+    name: string;
+    facility_type: string;
+    months_entered: number;
+    rows: number;
+    total_tco2e: number;
+    rows_without_evidence: number;
+    rows_incomplete: number;
+    status: "not_started" | "in_progress" | "complete";
+  }[];
+}
+
+// ---------------------------------------------------------------- the quarterly filing
+
+export type SubmissionStatus = "not_started" | "in_progress" | "in_review" | "reviewed" | "ready" | "submitted" | "certificate_received";
+export const STATUS_LABELS: Record<SubmissionStatus, string> = {
+  not_started: "Not started",
+  in_progress: "In progress",
+  in_review: "Waiting for review",
+  reviewed: "Reviewed, waiting for approval",
+  ready: "Approved, ready to send",
+  submitted: "Sent to NUPRC",
+  certificate_received: "Certificate received",
+};
+export interface Finding {
+  rule: string;
+  severity: "block" | "warn";
+  facilityId: string | null;
+  facility: string | null;
+  message: string;
+  clause: string;
+  waiver?: { reason: string; by: string; on: string };
+}
+export interface CheckResult {
+  rule: string;
+  title: string;
+  severity: "block" | "warn";
+  outcome: "pass" | "fail" | "not_applicable" | "not_run";
+  note?: string;
+  findings: Finding[];
+}
+export interface QuarterView {
+  status: SubmissionStatus;
+  rows: number;
+  submission: {
+    prepared_by_name: string | null;
+    reviewed_by_name: string | null;
+    reviewed_on: string | null;
+    approved_by_name: string | null;
+    approved_on: string | null;
+    submitted_on: string | null;
+    certificate_reference: string | null;
+    returned_reason: string | null;
+    returned_on: string | null;
+    gwp_assessment_report: string | null;
+    gwp_horizon_years: number | null;
+  } | null;
+  report: { checks: CheckResult[]; openBlockers: number; waived: number; warnings: number };
+  snapshots: { version: number; content_hash: string; created_at: string }[];
+  can: { requestReview: boolean; review: boolean; approve: boolean; returnForChanges: boolean; waive: boolean; reopen: boolean; markSubmitted: boolean; recordCertificate: boolean };
+}
+export interface SectionText {
+  fieldId: string;
+  label: string;
+  clause: string;
+  text: string;
+  updatedAt: string | null;
+}
+export interface AuditEntry {
+  at: string;
+  action: string;
+  entity_type: string;
+  actor_email: string;
+  detail: Record<string, unknown>;
+}
+export interface Person {
+  id: string;
+  role: GhgRole;
+  email: string;
+  is_me: boolean;
+}
+export interface ProductionRow {
+  id: string;
+  facility_id: string;
+  facility_name: string;
+  year: number;
+  month: number;
+  boe: number;
+  source_note: string | null;
+}
+export interface Incident {
+  id: string;
+  facility_id: string;
+  facility_name: string;
+  occurred_on: string;
+  type: string;
+  cause: string | null;
+  abatement_action: string | null;
+  source_of_alert: string | null;
+  status: "open" | "closed";
+}
+export interface Mitigation {
+  id: string;
+  facility_id: string | null;
+  facility_name: string | null;
+  description: string;
+  expected: number | null;
+  actual: number | null;
+  status: "planned" | "in_progress" | "complete" | "abandoned";
+}
+export interface Verification {
+  id: string;
+  verifier: string;
+  scope: string | null;
+  assurance_level: string | null;
+  outcome: string | null;
+  verified_on: string | null;
+}
+export interface EvidenceFile {
+  id: string;
+  scan_status: "clean" | "unscanned";
+  emission_record_id: string;
+  kind: string;
+  file_name: string;
+  size_bytes: number | null;
+  note: string | null;
+  uploaded_at: string;
+  month: number;
+  emission_category: string;
+  emission_source: string;
+  facility_name: string;
+}
+export const EVIDENCE_KINDS: { value: string; label: string }[] = [
+  { value: "metered_data", label: "Metered data" },
+  { value: "leak_survey", label: "Leak survey" },
+  { value: "aerial_survey", label: "Aerial survey" },
+  { value: "satellite_check", label: "Satellite check" },
+  { value: "gas_balance", label: "Gas balance" },
+  { value: "verification_statement", label: "Verification statement" },
+  { value: "calibration_record", label: "Calibration record" },
+  { value: "lab_report", label: "Lab report" },
+  { value: "other", label: "Other" },
+];
+export interface TrendPoint {
+  year: number;
+  quarter: number;
+  label: string;
+  co2: number;
+  ch4: number;
+  n2o: number;
+  total: number;
+  rows: number;
+  incompleteRows: number;
+  boe: number | null;
+  intensity: number | null;
+  ch4Intensity: number | null;
+  intensityNote: string | null;
+}
+export interface MarsNotification {
+  id: string;
+  facility_id: string;
+  facility_name: string;
+  notified_on: string;
+  reference: string | null;
+  summary: string;
+  status: "received" | "investigating" | "responded" | "closed";
+  response: string | null;
+  responded_on: string | null;
+}
+export interface TargetProgress {
+  id: string;
+  description: string;
+  baseYear: number;
+  targetYear: number;
+  reductionPct: number;
+  baseTotal: number | null;
+  targetTotal: number | null;
+  years: { year: number; actual: number | null; expected: number | null; status: "on_track" | "behind" | "incomplete" | "no_data" | "base" }[];
+  note: string | null;
+}
+export type Grain = "month" | "quarter" | "year";
+export interface EvidenceOverview {
+  rows: number;
+  withFile: number;
+  tagButNoFile: number;
+  nothing: number;
+  byTag: Record<string, number>;
+}
+export interface ActivityRow {
+  id: string;
+  emission_source_id: string;
+  source_category: string;
+  equipment_type: string;
+  facility_name: string;
+  year: number;
+  month: number;
+  fuel_use: number | null;
+  fuel_use_unit: string | null;
+  flare_volume: number | null;
+  flare_volume_unit: string | null;
+  emission_factor: number | null;
+  emission_factor_source: string | null;
+  gwp_assessment_report: string | null;
+  gwp_horizon_years: number | null;
+}
+export interface ActivitySource {
+  id: string;
+  source_category: string;
+  equipment_type: string;
+  facility_id: string;
+  facility_name: string;
+}
+export interface VersionRow {
+  version: number;
+  content_hash: string;
+  created_at: string;
+  approved_by_name: string | null;
+  prepared_by: string | null;
+  reviewed_by: string | null;
+  rows: number;
+}
+export interface SourceImportReport {
+  fileSha256: string;
+  rows: { row: number; facility: string | null; category: string | null; equipment: string | null; action: "create" | "update" | "error"; issues: Issue[] }[];
+  created: number;
+  updated: number;
+  errors: number;
+  warnings: number;
+  unknownFacilities: string[];
+  saved: boolean;
+}
+export interface GhgSettings {
+  consistencyThresholdPct: number | null;
+  evidencePolicy: "off" | "warn" | "block";
+}
+export interface ImportRowResult {
+  row: number;
+  facility: string | null;
+  year: number | null;
+  month: number | null;
+  category: string | null;
+  source: string | null;
+  action: "create" | "update" | "error";
+  issues: Issue[];
+}
+export interface ImportReport {
+  fileSha256: string;
+  rows: ImportRowResult[];
+  created: number;
+  updated: number;
+  errors: number;
+  warnings: number;
+  unknownFacilities: string[];
+  saved: boolean;
+}
+
+// ---------------------------------------------------------------- calls
+
+export const ghg = {
+  me: (t: string) => call<GhgAccess>(t, "/me"),
+  companies: (t: string) => call<Company[]>(t, "/companies"),
+  addCompany: (t: string, body: { name: string; abbreviation: string }) => call<Company>(t, "/admin/companies", { method: "POST", body: JSON.stringify(body) }),
+  facilities: (t: string, companyId?: string) => call<Facility[]>(t, `/facilities${qs({ companyId })}`),
+  addFacility: (t: string, companyId: string, body: FacilityInput) => call<{ id: string }>(t, `/companies/${companyId}/facilities`, { method: "POST", body: JSON.stringify(body) }),
+  form: (t: string, name: "appendix-a" | "appendix-c") => call<FormDefinition>(t, `/forms/${name}`),
+  summary: (t: string, companyId: string, year: number, quarter: number) => call<QuarterSummary>(t, `/companies/${companyId}/summary${qs({ year, quarter })}`),
+
+  sources: (t: string, facilityId: string) => call<Source[]>(t, `/facilities/${facilityId}/sources`),
+  saveSource: (t: string, facilityId: string, body: SourceInput, id?: string) =>
+    call<{ source: Source; issues: Issue[] }>(t, `/facilities/${facilityId}/sources${id ? `/${id}` : ""}`, { method: id ? "PUT" : "POST", body: JSON.stringify(body) }),
+  removeSource: (t: string, facilityId: string, id: string) => call<{ removed: boolean }>(t, `/facilities/${facilityId}/sources/${id}`, { method: "DELETE" }),
+
+  records: (t: string, f: { facilityId?: string; year?: number; month?: number; quarter?: number }) => call<EmissionRow[]>(t, `/records${qs(f)}`),
+  saveRecord: (t: string, body: EmissionInput, id?: string) =>
+    call<{ record: EmissionRow; issues: Issue[] }>(t, `/records${id ? `/${id}` : ""}`, { method: id ? "PUT" : "POST", body: JSON.stringify(body) }),
+  removeRecord: (t: string, id: string) => call<{ removed: boolean }>(t, `/records/${id}`, { method: "DELETE" }),
+
+  quarter: (t: string, c: string, y: number, q: number) => call<QuarterView>(t, `/companies/${c}/quarters/${y}/${q}`),
+  step: (t: string, c: string, y: number, q: number, step: "request-review" | "review" | "return" | "waive" | "approve" | "reopen" | "mark-submitted" | "certificate", body: Record<string, unknown> = {}) =>
+    call<{ status: SubmissionStatus }>(t, `/companies/${c}/quarters/${y}/${q}/${step}`, { method: "POST", body: JSON.stringify(body) }),
+  sections: (t: string, c: string, y: number, q: number) => call<SectionText[]>(t, `/companies/${c}/quarters/${y}/${q}/sections`),
+  saveSection: (t: string, c: string, y: number, q: number, fieldId: string, text: string) =>
+    call<{ saved: boolean }>(t, `/companies/${c}/quarters/${y}/${q}/sections/${encodeURIComponent(fieldId)}`, { method: "PUT", body: JSON.stringify({ text }) }),
+  audit: (t: string, c: string) => call<AuditEntry[]>(t, `/companies/${c}/audit`),
+  people: (t: string, c: string) => call<Person[]>(t, `/companies/${c}/people`),
+  grantRole: (t: string, body: { email: string; role: GhgRole; companyId: string }) => call<unknown>(t, "/admin/roles", { method: "POST", body: JSON.stringify(body) }),
+
+  mars: (t: string, c: string) => call<MarsNotification[]>(t, `/companies/${c}/mars`),
+  saveMars: (t: string, body: Record<string, string>, id?: string) => call<unknown>(t, id ? `/mars/${id}` : "/mars", { method: id ? "PUT" : "POST", body: JSON.stringify(body) }),
+  targetProgress: (t: string, c: string) => call<TargetProgress[]>(t, `/companies/${c}/target-progress`),
+  addTarget: (t: string, c: string, body: Record<string, string>) => call<unknown>(t, `/companies/${c}/targets`, { method: "POST", body: JSON.stringify(body) }),
+  removeTarget: (t: string, c: string, id: string) => call<unknown>(t, `/companies/${c}/targets/${id}`, { method: "DELETE" }),
+  series: (t: string, c: string, grain: Grain, y: number, q: number) => call<TrendPoint[]>(t, `/companies/${c}/series${qs({ grain, year: y, quarter: q })}`),
+  evidenceOverview: (t: string, c: string, y: number, q: number) => call<EvidenceOverview>(t, `/companies/${c}/quarters/${y}/${q}/evidence-overview`),
+  activity: (t: string, c: string, y: number, q: number) => call<{ sources: ActivitySource[]; rows: ActivityRow[] }>(t, `/companies/${c}/quarters/${y}/${q}/activity`),
+  saveActivity: (t: string, body: Record<string, unknown>) => call<unknown>(t, "/activity", { method: "POST", body: JSON.stringify(body) }),
+  removeActivity: (t: string, id: string) => call<unknown>(t, `/activity/${id}`, { method: "DELETE" }),
+  versions: (t: string, c: string, y: number, q: number) => call<VersionRow[]>(t, `/companies/${c}/quarters/${y}/${q}/versions`),
+  verifyVersion: (t: string, c: string, y: number, q: number, v: number) => call<{ intact: boolean; storedFingerprint: string }>(t, `/companies/${c}/quarters/${y}/${q}/versions/${v}/verify`),
+  importSources: async (t: string, c: string, file: File, commit: boolean) => {
+    const form = new FormData();
+    form.append("commit", String(commit));
+    form.append("file", file);
+    let res: Response;
+    try {
+      res = await fetch(`${API}/ghg/companies/${c}/sources-excel`, { method: "POST", headers: { Authorization: `Bearer ${t}`, Accept: "application/json" }, body: form });
+    } catch {
+      throw new GhgFailure("We could not reach the server. Check your connection and try again.", 0);
+    }
+    const body = (await res.json().catch(() => null)) as (SourceImportReport & { message?: string; issues?: Issue[] }) | null;
+    if (!res.ok) throw new GhgFailure(body?.message ?? "Something went wrong. Try again.", res.status, Array.isArray(body?.issues) ? body!.issues : []);
+    return body as SourceImportReport;
+  },
+  trend: (t: string, c: string, y: number, q: number, quarters = 8) => call<TrendPoint[]>(t, `/companies/${c}/trend${qs({ year: y, quarter: q, quarters })}`),
+  production: (t: string, c: string, y: number) => call<ProductionRow[]>(t, `/companies/${c}/production${qs({ year: y })}`),
+  saveProduction: (t: string, body: { facilityId: string; year: number; month: number; boe: string; sourceNote?: string }) => call<unknown>(t, "/production", { method: "POST", body: JSON.stringify(body) }),
+  incidents: (t: string, c: string, y?: number, q?: number) => call<Incident[]>(t, `/companies/${c}/incidents${qs({ year: y, quarter: q })}`),
+  saveIncident: (t: string, body: Record<string, string>, id?: string) => call<unknown>(t, id ? `/incidents/${id}` : "/incidents", { method: id ? "PUT" : "POST", body: JSON.stringify(body) }),
+  mitigation: (t: string, c: string) => call<Mitigation[]>(t, `/companies/${c}/mitigation`),
+  saveMitigation: (t: string, c: string, body: Record<string, string>, id?: string) => call<unknown>(t, `/companies/${c}/mitigation${id ? `/${id}` : ""}`, { method: id ? "PUT" : "POST", body: JSON.stringify(body) }),
+  verifications: (t: string, c: string, y: number, q: number) => call<Verification[]>(t, `/companies/${c}/quarters/${y}/${q}/verifications`),
+  saveVerification: (t: string, c: string, y: number, q: number, body: Record<string, string>, id?: string) =>
+    call<unknown>(t, `/companies/${c}/quarters/${y}/${q}/verifications${id ? `/${id}` : ""}`, { method: id ? "PUT" : "POST", body: JSON.stringify(body) }),
+  removeVerification: (t: string, c: string, y: number, q: number, id: string) => call<unknown>(t, `/companies/${c}/quarters/${y}/${q}/verifications/${id}`, { method: "DELETE" }),
+  setBasis: (t: string, c: string, y: number, q: number, body: { report: string; horizon: string }) => call<unknown>(t, `/companies/${c}/quarters/${y}/${q}/basis`, { method: "PUT", body: JSON.stringify(body) }),
+  evidence: (t: string, c: string, y: number, q: number) => call<EvidenceFile[]>(t, `/companies/${c}/quarters/${y}/${q}/evidence`),
+  removeEvidence: (t: string, id: string) => call<unknown>(t, `/evidence/${id}`, { method: "DELETE" }),
+  addEvidence: async (t: string, recordId: string, file: File, kind: string, note: string) => {
+    const form = new FormData();
+    form.append("kind", kind);
+    form.append("note", note);
+    form.append("file", file);
+    let res: Response;
+    try {
+      res = await fetch(`${API}/ghg/records/${recordId}/evidence`, { method: "POST", headers: { Authorization: `Bearer ${t}`, Accept: "application/json" }, body: form });
+    } catch {
+      throw new GhgFailure("We could not reach the server. Check your connection and try again.", 0);
+    }
+    if (!res.ok) throw new GhgFailure(((await res.json().catch(() => null)) as { message?: string } | null)?.message ?? "Something went wrong. Try again.", res.status);
+  },
+  /** A file from the server (evidence file, Excel, report). Returns the bytes and the name to save them under. */
+  fetchFile: async (t: string, path: string) => {
+    let res: Response;
+    try {
+      res = await fetch(`${API}/ghg${path}`, { headers: { Authorization: `Bearer ${t}` } });
+    } catch {
+      throw new GhgFailure("We could not reach the server. Check your connection and try again.", 0);
+    }
+    if (!res.ok) throw new GhgFailure(((await res.json().catch(() => null)) as { message?: string } | null)?.message ?? "Something went wrong. Try again.", res.status);
+    return { blob: await res.blob(), name: /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") ?? "")?.[1] ?? "file" };
+  },
+
+  /** NUPRC's own Excel file with the quarter filled in. Returns the bytes and the name to save them under. */
+  downloadExcel: async (t: string, c: string, y: number, q: number) => {
+    let res: Response;
+    try {
+      res = await fetch(`${API}/ghg/companies/${c}/quarters/${y}/${q}/excel`, { headers: { Authorization: `Bearer ${t}` } });
+    } catch {
+      throw new GhgFailure("We could not reach the server. Check your connection and try again.", 0);
+    }
+    if (!res.ok) {
+      let message = "Something went wrong. Try again.";
+      try {
+        message = ((await res.json()) as { message?: string }).message ?? message;
+      } catch {
+        // no body
+      }
+      throw new GhgFailure(message, res.status);
+    }
+    const name = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") ?? "")?.[1] ?? "GHG_Inventory.xlsx";
+    return { blob: await res.blob(), name };
+  },
+  /** Checks a filled Excel (commit false) or saves it (commit true). */
+  importExcel: async (t: string, c: string, file: File, commit: boolean) => {
+    const form = new FormData();
+    form.append("commit", String(commit));
+    form.append("file", file);
+    let res: Response;
+    try {
+      res = await fetch(`${API}/ghg/companies/${c}/excel`, { method: "POST", headers: { Authorization: `Bearer ${t}`, Accept: "application/json" }, body: form });
+    } catch {
+      throw new GhgFailure("We could not reach the server. Check your connection and try again.", 0);
+    }
+    const body = (await res.json().catch(() => null)) as (ImportReport & { message?: string; issues?: Issue[] }) | null;
+    if (!res.ok) throw new GhgFailure(body?.message ?? "Something went wrong. Try again.", res.status, Array.isArray(body?.issues) ? body!.issues : []);
+    return body as ImportReport;
+  },
+};
+
+// ---------------------------------------------------------------- the administrator's end, and invitations
+
+export interface AdminOverview {
+  counts: { companies: number; people: number; open_invitations: number; failed_emails: number; skipped_emails: number };
+  quartersByStatus: { status: SubmissionStatus; n: number }[];
+  waiting: { id: string; company: string; year: number; quarter: number; status: SubmissionStatus; since: string }[];
+  system: { registryVersion: string | null; templateFilePresent: boolean; emailConfigured: boolean; virusScannerConfigured: boolean; bootstrapAdminsConfigured: boolean };
+}
+export interface AdminCompany {
+  id: string;
+  name: string;
+  abbreviation: string;
+  facilities: number;
+  people: number;
+  waiting: number;
+  last_activity: string | null;
+}
+export interface AdminPerson {
+  id: string;
+  role: GhgRole;
+  company_id: string | null;
+  company_name: string | null;
+  email: string;
+  created_at: string;
+}
+export interface InvitationRow {
+  id: string;
+  email: string;
+  role: GhgRole;
+  company_id: string | null;
+  company_name: string | null;
+  created_at: string;
+  expires_at: string;
+  last_sent_at: string | null;
+  status: "pending" | "accepted" | "revoked" | "expired";
+}
+export interface EmailLogRow {
+  id: string;
+  event: string;
+  to_email: string;
+  subject: string;
+  status: "queued" | "sent" | "failed" | "skipped";
+  attempts: number;
+  last_error: string | null;
+  created_at: string;
+  sent_at: string | null;
+  company_name: string | null;
+}
+export interface AuditRow {
+  at: string;
+  action: string;
+  entity_type: string;
+  detail: Record<string, unknown>;
+  company_name: string | null;
+  actor_email: string;
+}
+export type InvitationLookup = { valid: false; reason: string } | { valid: true; email: string; role: GhgRole; roleLabel: string; companyName: string | null; hasAccount: boolean };
+
+export const adminApi = {
+  overview: (t: string) => call<AdminOverview>(t, "/admin/overview"),
+  companies: (t: string) => call<AdminCompany[]>(t, "/admin/companies"),
+  people: (t: string) => call<AdminPerson[]>(t, "/admin/people"),
+  revokeRole: (t: string, id: string) => call<unknown>(t, `/admin/roles/${id}`, { method: "DELETE" }),
+  invitations: (t: string) => call<InvitationRow[]>(t, "/admin/invitations"),
+  invite: (t: string, body: { email: string; role: GhgRole; companyId?: string }) => call<{ granted: boolean; invited: boolean }>(t, "/admin/invitations", { method: "POST", body: JSON.stringify(body) }),
+  resendInvitation: (t: string, id: string) => call<unknown>(t, `/admin/invitations/${id}/resend`, { method: "POST" }),
+  revokeInvitation: (t: string, id: string) => call<unknown>(t, `/admin/invitations/${id}`, { method: "DELETE" }),
+  emails: (t: string, status?: string) => call<EmailLogRow[]>(t, `/admin/emails${qs({ status })}`),
+  resendEmail: (t: string, id: string) => call<unknown>(t, `/admin/emails/${id}/resend`, { method: "POST" }),
+  audit: (t: string, companyId?: string) => call<AuditRow[]>(t, `/admin/audit${qs({ companyId })}`),
+  settings: (t: string) => call<GhgSettings>(t, "/admin/settings"),
+  saveSettings: (t: string, body: { consistencyThresholdPct: string; evidencePolicy: string }) => call<GhgSettings>(t, "/admin/settings", { method: "PUT", body: JSON.stringify(body) }),
+  accept: (t: string, token: string) => call<{ role: GhgRole; companyName: string | null }>(t, "/invitations/accept", { method: "POST", body: JSON.stringify({ token }) }),
+  /** Public: what an invitation link is for. No sign-in needed. */
+  lookup: async (token: string): Promise<InvitationLookup> => {
+    try {
+      const res = await fetch(`${API}/ghg/invitations/lookup${qs({ token })}`, { headers: { Accept: "application/json" } });
+      return (await res.json()) as InvitationLookup;
+    } catch {
+      return { valid: false, reason: "We could not reach the server. Check your connection and try again." };
+    }
+  },
+};
+
+export const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+export const fmt = (n: number | null | undefined, digits = 3) => (n === null || n === undefined ? "Not entered" : n.toLocaleString("en-GB", { maximumFractionDigits: digits }));
