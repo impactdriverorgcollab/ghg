@@ -38,11 +38,11 @@ function Choice({ name, text, value, options, set, optional = true }: { name: st
 
 function Part({ step, title, hint, children }: { step: string; title: string; hint: string; children: ReactNode }) {
   return (
-    <fieldset className="sm:col-span-2 grid grid-cols-1 gap-4 rounded-lg bg-canvas p-4 sm:grid-cols-2">
-      <legend className="px-1 text-base font-semibold text-gray-900">{step}. {title}</legend>
-      <p className="text-sm text-gray-700 sm:col-span-2">{hint}</p>
+    <section role="group" aria-label={`${step}. ${title}`} className="sm:col-span-2 grid grid-cols-1 gap-4 rounded-lg bg-canvas p-4 sm:grid-cols-2">
+      <h3 className="text-base font-semibold text-gray-900 sm:col-span-2">{step}. {title}</h3>
+      <p className="-mt-2 text-sm text-gray-700 sm:col-span-2">{hint}</p>
       {children}
-    </fieldset>
+    </section>
   );
 }
 

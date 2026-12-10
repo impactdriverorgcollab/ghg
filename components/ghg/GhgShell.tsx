@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/icons";
 import { useRailTip } from "@/components/ui/RailTip";
 import { GHG_PLATFORM_NAME, GHG_ROLE_LABELS, type GhgRole } from "@/lib/ghg";
+import { RequestCompany } from "./SignUp";
 import { getUser } from "@/lib/session";
 import { GhgProvider, useGhg } from "./GhgContext";
 
@@ -367,13 +368,14 @@ function Header({ email, roles, picker, onSidebarToggle, onSignOut }: { email: s
   );
 }
 
+/** Someone with an account and no role yet: ask for their company to be set up, or wait for an invitation. */
 function NoGhgAccess() {
   return (
-    <section className="max-w-xl space-y-3">
-      <h1 className="text-2xl font-semibold tracking-tight text-gray-900">You do not have access yet</h1>
-      <p className="text-base leading-relaxed text-gray-700">
-        Your account is active, but you have not been given a role in {GHG_PLATFORM_NAME} yet. Access is by invitation. Ask the administrator to invite you as data entry, reviewer, approver or read-only for your company, then open the link in the invitation email.
+    <div className="space-y-8">
+      <RequestCompany />
+      <p className="max-w-xl text-base leading-relaxed text-gray-700">
+        Already invited to a company? Open the link in your invitation email instead, or ask your administrator to invite you.
       </p>
-    </section>
+    </div>
   );
 }

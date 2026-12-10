@@ -30,9 +30,19 @@ export function Setup() {
 function Inner({ companyId }: { companyId: string }) {
   const { canWrite } = useGhg();
   const [step, setStep] = useState<(typeof STEPS)[number]["key"]>("company");
+  // The page reloads after a save, which clears each step, so the confirmation is kept here.
+  const [notice, setNotice] = useState("");
   const load = useCallback((t: string) => setupApi.get(t, companyId), [companyId]);
   const [res, reload] = useResource(load);
+  const done = (m: string) => {
+    setNotice(m);
+    reload();
+  };
   const at = STEPS.findIndex((s) => s.key === step);
+  const go = (k: (typeof STEPS)[number]["key"]) => {
+    setNotice("");
+    setStep(k);
+  };
 
   return (
     <div>
@@ -40,25 +50,26 @@ function Inner({ companyId }: { companyId: string }) {
       {!canWrite && <ReadOnlyNotice />}
       <nav aria-label="Setup steps" className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-4">
         {STEPS.map((s, i) => (
-          <button key={s.key} type="button" onClick={() => setStep(s.key)} aria-current={s.key === step ? "step" : undefined} className={`min-h-11 rounded-lg px-3 py-2 text-left ${s.key === step ? "bg-primary-700 text-white" : "bg-white text-gray-900 hover:bg-gray-100"}`}>
+          <button key={s.key} type="button" onClick={() => go(s.key)} aria-current={s.key === step ? "step" : undefined} className={`min-h-11 rounded-lg px-3 py-2 text-left ${s.key === step ? "bg-primary-700 text-white" : "bg-white text-gray-900 hover:bg-gray-100"}`}>
             <span className="block text-sm font-semibold">{i + 1}. {s.title}</span>
             <span className={`block text-sm ${s.key === step ? "text-primary-50" : "text-gray-700"}`}>{s.hint}</span>
           </button>
         ))}
       </nav>
+      {notice && <div className="mb-4"><Alert tone="success">{notice}</Alert></div>}
       <Loaded resource={res} reload={reload}>
         {(d) => (
           <>
-            {step === "company" && <CompanyStep companyId={companyId} d={d} canWrite={canWrite} onSaved={reload} />}
-            {step === "licences" && <LicencesStep companyId={companyId} d={d} canWrite={canWrite} onChanged={reload} />}
-            {step === "reporting" && <ReportingStep companyId={companyId} d={d} canWrite={canWrite} onSaved={reload} />}
-            {step === "plan" && <PlanStep companyId={companyId} d={d} canWrite={canWrite} onChanged={reload} />}
+            {step === "company" && <CompanyStep companyId={companyId} d={d} canWrite={canWrite} onSaved={done} />}
+            {step === "licences" && <LicencesStep companyId={companyId} d={d} canWrite={canWrite} onChanged={done} />}
+            {step === "reporting" && <ReportingStep companyId={companyId} d={d} canWrite={canWrite} onSaved={done} />}
+            {step === "plan" && <PlanStep companyId={companyId} d={d} canWrite={canWrite} onChanged={done} />}
           </>
         )}
       </Loaded>
       <div className="mt-2 flex gap-3">
-        <div className="w-28"><Button variant="secondary" disabled={at === 0} onClick={() => setStep(STEPS[at - 1].key)}>Back</Button></div>
-        <div className="w-28"><Button variant="ghg" disabled={at === STEPS.length - 1} onClick={() => setStep(STEPS[at + 1].key)}>Continue</Button></div>
+        <div className="w-28"><Button variant="secondary" disabled={at === 0} onClick={() => go(STEPS[at - 1].key)}>Back</Button></div>
+        <div className="w-28"><Button variant="ghg" disabled={at === STEPS.length - 1} onClick={() => go(STEPS[at + 1].key)}>Continue</Button></div>
       </div>
     </div>
   );
@@ -108,12 +119,12 @@ function useForm(d: CompanySetup) {
   return { f, set: (k: keyof typeof f) => (v: string) => setF({ ...f, [k]: v }) };
 }
 
-function CompanyStep({ companyId, d, canWrite, onSaved }: StepProps & { onSaved: () => void }) {
+function CompanyStep({ companyId, d, canWrite, onSaved }: StepProps & { onSaved: (m: string) => void }) {
   const { f, set } = useForm(d);
   const { busy, error, saved, run } = useAct();
   return (
     <Card title="Company" hint="The name and short code were set when your company was opened. Tell us what kind of company it is and its registration number.">
-      <form onSubmit={(e: FormEvent) => { e.preventDefault(); void run((t) => setupApi.save(t, companyId, { ...f }), onSaved); }} className="grid max-w-3xl grid-cols-1 gap-4 sm:grid-cols-2" noValidate>
+      <form onSubmit={(e: FormEvent) => { e.preventDefault(); void run((t) => setupApi.save(t, companyId, { ...f }), () => onSaved("Saved.")); }} className="grid max-w-3xl grid-cols-1 gap-4 sm:grid-cols-2" noValidate>
         <TextField label="Company name" name="name" value={d.company.name} readOnly onChange={() => undefined} />
         <TextField label="Short code" name="abbr" value={d.company.abbreviation} readOnly onChange={() => undefined} />
         <Choice name="companyType" label="Company type" value={f.companyType} options={TYPE} disabled={!canWrite} onChange={set("companyType")} />
@@ -128,12 +139,12 @@ function CompanyStep({ companyId, d, canWrite, onSaved }: StepProps & { onSaved:
   );
 }
 
-function ReportingStep({ companyId, d, canWrite, onSaved }: StepProps & { onSaved: () => void }) {
+function ReportingStep({ companyId, d, canWrite, onSaved }: StepProps & { onSaved: (m: string) => void }) {
   const { f, set } = useForm(d);
   const { busy, error, saved, run } = useAct();
   return (
     <Card title="Reporting setup" hint="How you report today and what method you use. This shows how far you are from the required standard, which is Tier 2 or higher from Q3 2026.">
-      <form onSubmit={(e: FormEvent) => { e.preventDefault(); void run((t) => setupApi.save(t, companyId, { ...f }), onSaved); }} className="grid max-w-3xl grid-cols-1 gap-4 sm:grid-cols-2" noValidate>
+      <form onSubmit={(e: FormEvent) => { e.preventDefault(); void run((t) => setupApi.save(t, companyId, { ...f }), () => onSaved("Saved.")); }} className="grid max-w-3xl grid-cols-1 gap-4 sm:grid-cols-2" noValidate>
         <Choice name="boundary" label="Reporting boundary" value={f.reportingBoundary} options={BOUNDARY} disabled={!canWrite} onChange={set("reportingBoundary")} />
         <Choice name="method" label="Current method" value={f.currentMethod} options={METHOD} disabled={!canWrite} onChange={set("currentMethod")} />
         <Choice name="today" label="Who reports today" value={f.reportsToday} options={TODAY} disabled={!canWrite} onChange={set("reportsToday")} />
@@ -150,7 +161,7 @@ function ReportingStep({ companyId, d, canWrite, onSaved }: StepProps & { onSave
   );
 }
 
-function LicencesStep({ companyId, d, canWrite, onChanged }: StepProps & { onChanged: () => void }) {
+function LicencesStep({ companyId, d, canWrite, onChanged }: StepProps & { onChanged: (m: string) => void }) {
   const [kind, setKind] = useState("OML");
   const [number, setNumber] = useState("");
   const [interest, setInterest] = useState("operator");
@@ -158,7 +169,7 @@ function LicencesStep({ companyId, d, canWrite, onChanged }: StepProps & { onCha
   return (
     <>
       <Card title="Your licences or leases" hint="The licences you hold. The concession on each facility comes from these.">
-        <form onSubmit={(e: FormEvent) => { e.preventDefault(); void run((t) => setupApi.addLicence(t, companyId, { kind, number: number.trim(), interest }), () => { setNumber(""); onChanged(); }); }} className="mb-4 grid max-w-3xl grid-cols-1 gap-4 sm:grid-cols-3" noValidate>
+        <form onSubmit={(e: FormEvent) => { e.preventDefault(); void run((t) => setupApi.addLicence(t, companyId, { kind, number: number.trim(), interest }), () => { setNumber(""); onChanged("Licence added."); }); }} className="mb-4 grid max-w-3xl grid-cols-1 gap-4 sm:grid-cols-3" noValidate>
           <SelectField label="Type" name="licKind" value={kind} disabled={!canWrite} onChange={(e) => setKind(e.target.value)}>
             <option value="OML">OML</option>
             <option value="OPL">OPL</option>
@@ -180,7 +191,7 @@ function LicencesStep({ companyId, d, canWrite, onChanged }: StepProps & { onCha
             {d.licences.map((l) => (
               <li key={l.id} className="flex items-center justify-between gap-3 py-2">
                 <span className="text-base text-gray-900">{l.kind} {l.number}, {l.interest}</span>
-                {canWrite && <button type="button" onClick={() => void run((t) => setupApi.removeLicence(t, companyId, l.id), onChanged)} className="min-h-11 text-sm underline underline-offset-2">Remove {l.kind} {l.number}</button>}
+                {canWrite && <button type="button" onClick={() => void run((t) => setupApi.removeLicence(t, companyId, l.id), () => onChanged("Licence removed."))} className="min-h-11 text-sm underline underline-offset-2">Remove {l.kind} {l.number}</button>}
               </li>
             ))}
           </ul>
@@ -192,7 +203,7 @@ function LicencesStep({ companyId, d, canWrite, onChanged }: StepProps & { onCha
 }
 
 /** Add many facilities at once from our Excel layout. Checked row by row first, and nothing is saved while any row has an error. */
-function FacilitiesExcel({ companyId, canWrite, limit, used, onSaved }: { companyId: string; canWrite: boolean; limit: number | null; used: number; onSaved: () => void }) {
+function FacilitiesExcel({ companyId, canWrite, limit, used, onSaved }: { companyId: string; canWrite: boolean; limit: number | null; used: number; onSaved: (m: string) => void }) {
   const inputId = useId();
   const [file, setFile] = useState<File | null>(null);
   const [fileKey, setFileKey] = useState(0);
@@ -213,7 +224,7 @@ function FacilitiesExcel({ companyId, canWrite, limit, used, onSaved }: { compan
       if (commit && r.saved) {
         setFile(null);
         setFileKey((k) => k + 1);
-        onSaved();
+        onSaved(`${r.created} ${r.created === 1 ? "facility" : "facilities"} added.`);
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong. Try again.");
@@ -266,8 +277,8 @@ const PLAN_CARDS: { key: PlanKey; blurb: string; price: string; points: string[]
   { key: "consultant", blurb: "For consultants who prepare reports for several operators. Each client's data stays separate.", price: "$3,000 a year plus $600 per client company", points: ["Every client company is its own record", "Full Operator features for each client"] },
 ];
 
-function PlanStep({ companyId, d, canWrite, onChanged }: StepProps & { onChanged: () => void }) {
-  const { busy, error, saved, run } = useAct();
+function PlanStep({ companyId, d, canWrite, onChanged }: StepProps & { onChanged: (m: string) => void }) {
+  const { busy, error, run } = useAct();
   const p = d.plan;
   return (
     <>
@@ -277,7 +288,6 @@ function PlanStep({ companyId, d, canWrite, onChanged }: StepProps & { onChanged
         <p className="mt-2 text-sm text-gray-700">Prices are suggested launch prices to be confirmed. Annual billing, invoiced in naira. No payment is taken in this tool.</p>
       </Card>
       {error && <div className="mb-4"><Alert>{error}</Alert></div>}
-      {saved && <div className="mb-4"><Alert tone="success">Your request was sent to the administrator.</Alert></div>}
       <div className="mb-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
         {PLAN_CARDS.map((c) => (
           <section key={c.key} aria-label={PLAN_LABELS[c.key]} className={`rounded-lg bg-white p-5 ${c.key === p.key ? "outline-2 outline-primary-700" : ""}`}>
@@ -285,7 +295,7 @@ function PlanStep({ companyId, d, canWrite, onChanged }: StepProps & { onChanged
             <p className="text-base text-gray-700">{c.blurb}</p>
             <p className="mt-2 text-xl font-semibold text-gray-900">{c.price}</p>
             <ul className="mt-3 list-disc space-y-1 pl-5 text-base text-gray-900">{c.points.map((x) => <li key={x}>{x}</li>)}</ul>
-            {c.key !== p.key && canWrite && <div className="mt-4 max-w-56"><Button variant="secondary" loading={busy} loadingLabel="Sending" onClick={() => void run((t) => setupApi.requestPlan(t, companyId, c.key), onChanged)}>Ask for {PLAN_LABELS[c.key]}</Button></div>}
+            {c.key !== p.key && canWrite && <div className="mt-4 max-w-56"><Button variant="secondary" loading={busy} loadingLabel="Sending" onClick={() => void run((t) => setupApi.requestPlan(t, companyId, c.key), () => onChanged("Your request was sent to the administrator."))}>Ask for {PLAN_LABELS[c.key]}</Button></div>}
           </section>
         ))}
       </div>

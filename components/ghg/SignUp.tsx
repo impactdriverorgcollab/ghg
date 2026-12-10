@@ -12,6 +12,8 @@ import { Card } from "./ui";
 
 const KEY = "ghg-signup";
 const roles = Object.entries(JOB_ROLE_LABELS);
+// The shared Impact Driver account only knows four organisation roles. Our own, finer role is kept on the company request.
+const ACCOUNT_ROLE: Record<string, string> = { compliance_hse: "analyst", operations: "manager", consultant: "analyst", executive: "executive", other: "other" };
 const NOTE = "Anyone can create an account. Your company is opened for filing only after the administrator checks it.";
 
 /** What the person typed at sign-up, so the company step starts filled in. */
@@ -42,7 +44,7 @@ export function GhgSignUp() {
     setBusy(true);
     setError("");
     try {
-      await register({ firstName: f.firstName.trim(), lastName: f.lastName.trim(), email: f.email.trim(), password: f.password, organizationName: f.companyName.trim(), organizationSize: "small", organizationRole: f.jobRole });
+      await register({ firstName: f.firstName.trim(), lastName: f.lastName.trim(), email: f.email.trim(), password: f.password, organizationName: f.companyName.trim(), organizationSize: "small", organizationRole: ACCOUNT_ROLE[f.jobRole] ?? "other" });
       try {
         window.localStorage.setItem(KEY, JSON.stringify({ companyName: f.companyName.trim(), jobRole: f.jobRole }));
       } catch {
