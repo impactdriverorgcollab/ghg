@@ -61,7 +61,7 @@ export function BasisCard({ companyId, year, quarter, editable, canWrite, curren
         {editable && canWrite && (
           <div className="sm:col-span-2 space-y-3">
             {error && <Alert>{error}</Alert>}
-            {unset && !saved && <p className="text-sm text-gray-700">AR6 with a 20 year horizon is filled in because NUPRC's 2022 methane guideline uses it. It counts only once you save it. Change it if your figures used another basis.</p>}
+            {unset && !saved && <p className="text-sm text-gray-700">AR6 with a 20 year horizon is filled in because the 2022 NUPRC methane guideline uses it. It counts only once you save it. Change it if your figures used another basis.</p>}
             {saved && <Alert tone="success">Saved.</Alert>}
             <div className="max-w-48"><Button type="submit" variant="secondary" loading={busy} loadingLabel="Saving">Save basis</Button></div>
           </div>

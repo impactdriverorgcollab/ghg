@@ -22,7 +22,7 @@ interface NavItem {
 }
 
 /** A few labelled groups, only screens that exist. The administration group is shown to the GHG administrator only. */
-const PUBLIC_PATHS = ["/ghg/sign-in", "/ghg/join"];
+const PUBLIC_PATHS = ["/ghg/sign-in", "/ghg/sign-up", "/ghg/join"];
 
 const GROUPS: { label: string; items: NavItem[]; adminOnly?: boolean }[] = [
   {

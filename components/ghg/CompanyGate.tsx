@@ -3,6 +3,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { useGhg } from "./GhgContext";
+import { RequestCompany } from "./SignUp";
 
 /**
  * Every operator screen works on one operator company. If there is none to show, the administrator is pointed to the
@@ -25,10 +26,5 @@ export function CompanyGate({ children }: { children: (companyId: string) => Rea
       </section>
     );
   }
-  return (
-    <section className="max-w-xl space-y-3">
-      <h1 className="text-2xl font-semibold tracking-tight text-gray-900">No company yet</h1>
-      <p className="text-base text-gray-700">There is no operator company for your account. Ask your administrator to set one up.</p>
-    </section>
-  );
+  return <RequestCompany />;
 }

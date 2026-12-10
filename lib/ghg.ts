@@ -643,3 +643,30 @@ export const adminApi = {
 
 export const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 export const fmt = (n: number | null | undefined, digits = 3) => (n === null || n === undefined ? "Not entered" : n.toLocaleString("en-GB", { maximumFractionDigits: digits }));
+
+export interface AccessRequest {
+  id: string;
+  company_name: string;
+  job_role: string;
+  status: "pending" | "approved" | "rejected";
+  decision_note: string | null;
+  created_at: string;
+  decided_at: string | null;
+}
+export interface AccessRequestRow extends AccessRequest {
+  email: string;
+  full_name: string | null;
+  licence_type: string | null;
+  licence_number: string | null;
+  registration_number: string | null;
+  company_id: string | null;
+}
+export const JOB_ROLE_LABELS: Record<string, string> = { compliance_hse: "Compliance or HSE", operations: "Operations", consultant: "Consultant", executive: "Executive", other: "Other" };
+
+export const requestApi = {
+  mine: (t: string) => call<{ request: AccessRequest | null }>(t, "/access-requests/mine"),
+  submit: (t: string, body: { companyName: string; jobRole: string; licenceType?: string; licenceNumber?: string; registrationNumber?: string; acceptedTerms: boolean }) =>
+    call<{ id: string }>(t, "/access-requests", { method: "POST", body: JSON.stringify(body) }),
+  list: (t: string, status?: string) => call<AccessRequestRow[]>(t, `/admin/access-requests${qs({ status })}`),
+  decide: (t: string, id: string, body: { approve: boolean; abbreviation?: string; note?: string }) => call<{ status: string }>(t, `/admin/access-requests/${id}/decision`, { method: "POST", body: JSON.stringify(body) }),
+};

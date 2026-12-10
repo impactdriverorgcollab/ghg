@@ -66,7 +66,7 @@ export function GhgSignIn() {
         <CheckboxField label="Keep me signed in on this device" checked={remember} onChange={setRemember} disabled={pending} />
         <Button type="submit" variant="dark" loading={pending} loadingLabel="Signing in">Sign in</Button>
       </form>
-      <p className="mx-auto mt-3 max-w-md text-center text-sm text-gray-800">Access is by invitation. If you need access, ask your administrator to invite you.</p>
+      <p className="mx-auto mt-3 max-w-md text-center text-sm text-gray-800">Do not have an account? <Link href="/ghg/sign-up" className="font-semibold underline underline-offset-2">Create one</Link>. Your company is opened after the administrator approves it, or an administrator can invite you.</p>
     </SignInShell>
   );
 }

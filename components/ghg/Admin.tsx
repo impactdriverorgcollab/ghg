@@ -9,6 +9,7 @@ import { adminApi, ghg, GHG_ROLE_LABELS, STATUS_LABELS, type GhgRole } from "@/l
 import { getToken } from "@/lib/session";
 import { useGhg } from "./GhgContext";
 import { actionLabel, detailText } from "./labels";
+import { AccessRequestsCard } from "./SignUp";
 import { Card, PageTitle, Section, Tile } from "./ui";
 
 /** The GHG administrator's end. Everyone else is told it is not for them, and the server refuses them as well. */
@@ -320,8 +321,10 @@ function AccessInner() {
 
   return (
     <div>
-      <PageTitle eyebrow="Administrator area" title="Access and invitations">Nobody signs up on their own. You invite an email address to a role at an operator, and they accept the invitation.</PageTitle>
+      <PageTitle eyebrow="Administrator area" title="Access and invitations">People can create an account, but nothing opens until you approve their company. You also invite an email address to a role at an operator, and they accept the invitation.</PageTitle>
       <Messages error={error} notice={notice ? lastMsg || notice : ""} />
+
+      <AccessRequestsCard onDecided={() => { reloadPeople(); }} />
 
       <Card title="Invite someone" hint="If they already have a verified account, the role is given straight away. Otherwise they get an email with a link to create their account and accept.">
         <form onSubmit={invite} className="grid max-w-3xl grid-cols-1 gap-4 sm:grid-cols-2" noValidate>
