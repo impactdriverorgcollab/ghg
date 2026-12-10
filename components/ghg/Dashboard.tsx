@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useCallback, useState } from "react";
 import { SelectField } from "@/components/ui/form";
-import { fmt, ghg, GHG_PLATFORM_NAME, type EvidenceOverview, type QuarterSummary } from "@/lib/ghg";
+import { fmt, ghg, GHG_PLATFORM_NAME, type Breakdown, type DashboardCards, type EmissionRow, type EvidenceOverview, type QuarterSummary } from "@/lib/ghg";
+import { getToken } from "@/lib/session";
 import { CompanyGate } from "./CompanyGate";
 import { useGhg } from "./GhgContext";
 import { Trends } from "./Trends";
@@ -50,6 +51,8 @@ function Inner({ companyId }: { companyId: string }) {
 }
 
 function Body({ d, companyId, year, quarter }: { d: QuarterSummary; companyId: string; year: number; quarter: number }) {
+  const { company } = useGhg();
+  const basic = company?.plan === "explore";
   const rows = d.facilities.reduce((a, f) => a + f.rows, 0);
   const noEvidence = d.facilities.reduce((a, f) => a + f.rows_without_evidence, 0);
   const incomplete = d.facilities.reduce((a, f) => a + f.rows_incomplete, 0);
@@ -64,12 +67,7 @@ function Body({ d, companyId, year, quarter }: { d: QuarterSummary; companyId: s
   return (
     <div className="space-y-10">
       <Section title="Quarter overview" id="overview-h">
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          <Tile label="Facilities complete" value={`${complete} of ${d.facilities.length}`} />
-          <Tile label="Total emissions (tCO2e)" value={fmt(d.totalTco2e, 0)} />
-          <Tile label="Rows entered" value={rows} />
-          <Tile label="Needs a look" value={incomplete + noEvidence} />
-        </div>
+        <Cards companyId={companyId} year={year} quarter={quarter} total={d.totalTco2e} complete={`${complete} of ${d.facilities.length} facilities complete`} rows={rows} />
       </Section>
 
       <Section title="Needs attention" id="attention-h">
@@ -113,13 +111,23 @@ function Body({ d, companyId, year, quarter }: { d: QuarterSummary; companyId: s
         </div>
       </Section>
 
-      <Section title="How reliable are the numbers?" id="reliable-h">
-        <Reliability companyId={companyId} year={year} quarter={quarter} />
-      </Section>
+      {basic ? (
+        <p className="rounded-lg bg-white p-5 text-base text-gray-700">You are on the Explore plan, which has the basic completeness dashboard. Emissions by source, how reliable the numbers are and the trends are part of the Operator plan.</p>
+      ) : (
+        <>
+          <Section title="Emissions by source (tonnes CO2e)" id="source-h">
+            <BySource companyId={companyId} year={year} quarter={quarter} facilityIds={d.facilities.map((f) => f.id)} />
+          </Section>
 
-      <Section title="Emissions over time" id="trend-h">
-        <Trends companyId={companyId} year={year} quarter={quarter} />
-      </Section>
+          <Section title="How reliable are the numbers?" id="reliable-h">
+            <Reliability companyId={companyId} year={year} quarter={quarter} />
+          </Section>
+
+          <Section title="Emissions over time" id="trend-h">
+            <Trends companyId={companyId} year={year} quarter={quarter} />
+          </Section>
+        </>
+      )}
 
       <p className="text-base text-gray-700">
         <Link href="/ghg/submission" className="font-semibold underline underline-offset-2">Open the filing</Link> to check, review and approve this quarter, or <Link href="/ghg/sources" className="font-semibold underline underline-offset-2">update the source inventory</Link>.
@@ -163,6 +171,96 @@ function Reliability({ companyId, year, quarter }: { companyId: string; year: nu
                 <li key={r.label} className="flex items-center gap-3"><span aria-hidden="true" className={`size-3 shrink-0 rounded-sm ${r.bar}`} />{r.label}: <span className="font-semibold tabular-nums">{pct(r.t)}%</span> <span className="text-gray-700">({fmt(r.t, 0)} tCO2e)</span></li>
               ))}
             </ul>
+          </div>
+        );
+      }}
+    </Loaded>
+  );
+}
+
+const TIER_NOTE = "From January 2027 NUPRC requires Tier 3, or OGMP level 4 or 5.";
+const PLAN_NOTE = { added: "Tier 3 plan: added", missing: "Tier 3 plan: not yet added", not_needed: "Tier 3 plan: not needed this quarter", unknown: "Tier 3 plan: not checked" } as const;
+const whenText = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+
+/** The four cards at the top of the client's dashboard: data complete, total emissions, methodology, next submission. */
+function Cards({ companyId, year, quarter, total, complete, rows }: { companyId: string; year: number; quarter: number; total: number; complete: string; rows: number }) {
+  const load = useCallback((t: string) => ghg.dashboardCards(t, companyId, year, quarter), [companyId, year, quarter]);
+  const [res, reload] = useResource(load);
+  return (
+    <Loaded resource={res} reload={reload}>
+      {(c: DashboardCards) => {
+        const m = c.methodology;
+        const tier = m.lowestTier === null ? "Not entered" : `Tier ${m.lowestTier}`;
+        return (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <Tile label="Data complete" value={c.dataComplete.pct === null ? "No rows yet" : `${c.dataComplete.pct}%`} note={c.dataComplete.total > 0 ? `of the required fields in the ${rows} ${rows === 1 ? "row" : "rows"} entered. ${complete}.` : complete} />
+            <Tile label="Total emissions" value={fmt(total, 0)} note="tonnes CO2e this quarter" />
+            <Tile label="Methodology" value={tier} note={`Lowest tier in use. ${PLAN_NOTE[m.tier3Plan]}. ${TIER_NOTE}`} />
+            <Tile label="Next submission" value={c.nextSubmission ? whenText(c.nextSubmission) : "Not set"} note={c.nextSubmission ? "Date confirmed by the administrator" : "Confirm the date with NUPRC. The administrator sets it."} />
+          </div>
+        );
+      }}
+    </Loaded>
+  );
+}
+
+/** Bars by emission source. Click a bar to see the monthly records, with their evidence tags, behind it. */
+function BySource({ companyId, year, quarter, facilityIds }: { companyId: string; year: number; quarter: number; facilityIds: string[] }) {
+  const load = useCallback((t: string) => ghg.breakdown(t, companyId, year, quarter), [companyId, year, quarter]);
+  const [res, reload] = useResource(load);
+  const [open, setOpen] = useState<string | null>(null);
+  const [rows, setRows] = useState<EmissionRow[] | null>(null);
+  const [error, setError] = useState("");
+
+  async function show(name: string) {
+    if (open === name) {
+      setOpen(null);
+      return;
+    }
+    const token = getToken();
+    if (!token) return;
+    setOpen(name);
+    setRows(null);
+    setError("");
+    try {
+      const all = await ghg.records(token, { year, quarter });
+      setRows(all.filter((r) => r.emission_source === name && facilityIds.includes(r.facility_id)));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Something went wrong. Try again.");
+    }
+  }
+
+  return (
+    <Loaded resource={res} reload={reload} empty={(b: Breakdown) => (b.bySource.length === 0 ? "No emissions are entered for this quarter yet." : null)}>
+      {(b: Breakdown) => {
+        const max = Math.max(...b.bySource.map((x) => x.total), 1);
+        return (
+          <div className="rounded-lg bg-white p-5">
+            <ul className="space-y-3">
+              {b.bySource.map((x) => (
+                <li key={x.name}>
+                  <button type="button" onClick={() => void show(x.name)} aria-expanded={open === x.name} className="block min-h-11 w-full text-left">
+                    <span className="flex items-baseline justify-between gap-3 text-base text-gray-900"><span>{x.name}</span><span className="font-semibold tabular-nums">{fmt(x.total, 0)}</span></span>
+                    <span className="mt-1 block h-3 w-full overflow-hidden rounded-full bg-gray-200"><span className="block h-full rounded-full bg-primary-700" style={{ width: `${Math.max((x.total / max) * 100, x.total > 0 ? 2 : 0)}%` }} /></span>
+                  </button>
+                  {open === x.name && (
+                    <div className="mt-2 rounded-lg bg-canvas p-4">
+                      {error && <p className="text-base text-red-900">{error}</p>}
+                      {!error && rows === null && <p className="text-base text-gray-700">Loading the records.</p>}
+                      {rows && rows.length === 0 && <p className="text-base text-gray-700">No records.</p>}
+                      {rows && rows.length > 0 && (
+                        <ul className="divide-y divide-gray-200">
+                          {rows.map((r) => (
+                            <li key={r.id} className="py-2 text-base text-gray-900">{r.facility_name}, {r.year}-{String(r.month).padStart(2, "0")}: {r.total === null ? "total not worked out" : `${fmt(r.total, 0)} tCO2e`}. {r.framework_adopted ?? "No method"}. Evidence: {r.evidence_tag ? r.evidence_tag.replace(/_/g, " ") : "none"}.</li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+            <p className="mt-3 text-sm text-gray-700">Click any bar to see the records and evidence behind it.</p>
           </div>
         );
       }}

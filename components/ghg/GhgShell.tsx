@@ -23,7 +23,7 @@ interface NavItem {
 }
 
 /** A few labelled groups, only screens that exist. The administration group is shown to the GHG administrator only. */
-const PUBLIC_PATHS = ["/ghg/sign-in", "/ghg/sign-up", "/ghg/join"];
+const PUBLIC_PATHS = ["/ghg/sign-in", "/ghg/sign-up", "/ghg/join", "/ghg/terms", "/ghg/privacy"];
 
 const GROUPS: { label: string; items: NavItem[]; adminOnly?: boolean }[] = [
   {
@@ -121,7 +121,13 @@ function Frame({ children }: { children: ReactNode }) {
   // The first thing a company sees is its setup. Once any part of it is saved, the dashboard is the landing page again.
   const firstSetup = state.kind === "ready" && !isAdmin && company?.is_owner === true && !company.setup_saved_at;
   useEffect(() => {
-    if (firstSetup && pathname === "/ghg") router.replace("/ghg/setup");
+    let later = false;
+    try {
+      later = window.sessionStorage.getItem("ghg.setup.later") === "1";
+    } catch {
+      // storage blocked: the setup is offered again each time
+    }
+    if (firstSetup && !later && pathname === "/ghg") router.replace("/ghg/setup");
   }, [firstSetup, pathname, router]);
   // The administrator has two separate areas. Everything under /ghg/admin is the administrator area; the rest is an operator's workspace.
   const adminMode = isAdmin && pathname.startsWith("/ghg/admin");

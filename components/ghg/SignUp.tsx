@@ -14,6 +14,17 @@ const roles = Object.entries(JOB_ROLE_LABELS);
 // The shared Impact Driver account only knows four organisation roles. Our own, finer role is kept on the company.
 const ACCOUNT_ROLE: Record<string, string> = { compliance_hse: "analyst", operations: "manager", consultant: "analyst", executive: "executive", other: "other" };
 
+// Personal mail providers. The same list is checked on the server.
+const PERSONAL = new Set(["gmail.com", "googlemail.com", "yahoo.com", "yahoo.co.uk", "ymail.com", "hotmail.com", "hotmail.co.uk", "outlook.com", "live.com", "msn.com", "icloud.com", "me.com", "mac.com", "aol.com", "proton.me", "protonmail.com", "gmx.com", "gmx.net", "zoho.com", "mail.com", "yandex.com"]);
+
+function TermsLabel() {
+  return (
+    <span>
+      I agree to the <Link href="/ghg/terms" target="_blank" className="font-semibold text-primary-700 underline underline-offset-2">terms of use</Link> and have read the <Link href="/ghg/privacy" target="_blank" className="font-semibold text-primary-700 underline underline-offset-2">privacy notice</Link>.
+    </span>
+  );
+}
+
 const POINTS = [
   "Forms that follow the NUPRC inventory template, field by field",
   "Checks that catch missing data and wrong totals before you submit",
@@ -48,6 +59,7 @@ export function GhgSignUp() {
     const name = splitName(f.fullName);
     if (!name) found.fullName = "Enter your first and last name.";
     if (!/\S+@\S+\.\S+/.test(f.email)) found.email = "Enter a valid email address, like name@yourcompany.com.";
+    else if (PERSONAL.has(f.email.trim().toLowerCase().split("@")[1] ?? "")) found.email = "Use your work email address. A personal address such as Gmail cannot set up a company. If a colleague already set your company up, ask them to invite you.";
     if (f.password.length < 12) found.password = "Use at least 12 characters.";
     else if (!/[a-z]/.test(f.password) || !/[A-Z]/.test(f.password) || !/\d/.test(f.password) || !/[^A-Za-z0-9]/.test(f.password)) found.password = "Use an uppercase letter, a lowercase letter, a number and a symbol.";
     if (f.companyName.trim().length < 3) found.companyName = "Enter your registered company name.";
@@ -110,7 +122,7 @@ export function GhgSignUp() {
                   <p className="mt-1.5 text-sm text-gray-600">Options: compliance or HSE, operations, consultant, executive, other.</p>
                 </div>
                 <div>
-                  <CheckboxField label="I agree to the terms of use and have read the privacy notice." checked={agreed} onChange={setAgreed} disabled={busy} />
+                  <CheckboxField label={<TermsLabel />} checked={agreed} onChange={setAgreed} disabled={busy} />
                   {errors.terms && <p role="alert" className="text-sm text-red-700">{errors.terms}</p>}
                 </div>
                 <Button type="submit" variant="dark" loading={busy} loadingLabel="Creating">Create account</Button>
@@ -140,7 +152,7 @@ function remembered() {
  * Stage 2, shown first after sign-in to someone with an account and no company: set the company up. The company exists at once on
  * the free plan, so they can explore and enter data straight away. Filing features turn on after the administrator checks the company.
  */
-export function RequestCompany() {
+export function RequestCompany({ client = false }: { client?: boolean }) {
   const [f, setF] = useState(() => ({ ...remembered(), licenceType: "OML", licenceNumber: "", registrationNumber: "" }));
   const [agreed, setAgreed] = useState(() => remembered().terms);
   const [busy, setBusy] = useState(false);
@@ -154,7 +166,12 @@ export function RequestCompany() {
     setBusy(true);
     setError("");
     try {
-      await requestApi.submit(token, { companyName: f.companyName, jobRole: f.jobRole, licenceType: f.licenceNumber.trim() ? f.licenceType : undefined, licenceNumber: f.licenceNumber, registrationNumber: f.registrationNumber, acceptedTerms: agreed });
+      const made = await requestApi.submit(token, { companyName: f.companyName, jobRole: f.jobRole, licenceType: f.licenceNumber.trim() ? f.licenceType : undefined, licenceNumber: f.licenceNumber, registrationNumber: f.registrationNumber, acceptedTerms: agreed });
+      try {
+        window.localStorage.setItem("ghg.company", made.companyId);
+      } catch {
+        // the first company in the list is shown instead
+      }
       // A full load, so the menu and the company list are read again for the new company.
       // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full load on purpose, so the menu and company list are read again
       window.location.href = "/ghg/setup";
@@ -166,8 +183,9 @@ export function RequestCompany() {
 
   return (
     <section className="max-w-xl space-y-3">
-      <h1 className="text-2xl font-semibold tracking-tight text-gray-900">Set up your company</h1>
-      <p className="text-base text-gray-700">Start here. Tell us which company you report for. You can explore the platform and enter data straight away. We check your company and licence details before the filing-ready Excel, the draft report and sign-off turn on. You can add the rest of the setup on the next screens and finish later.</p>
+      <h1 className="text-2xl font-semibold tracking-tight text-gray-900">{client ? "Add a client company" : "Set up your company"}</h1>
+      {client && <p className="text-base text-gray-700">Each client company is its own record. Its data stays separate from your other clients, and the client&apos;s own people can be invited to it.</p>}
+      {!client && <p className="text-base text-gray-700">Start here. Tell us which company you report for. You can explore the platform and enter data straight away. We check your company and licence details before the filing-ready Excel, the draft report and sign-off turn on. You can add the rest of the setup on the next screens and finish later.</p>}
       <form onSubmit={submit} noValidate className="space-y-4">
         {error && <Alert>{error}</Alert>}
         <TextField label="Registered company name" name="companyName" value={f.companyName} onChange={set("companyName")} />
@@ -183,8 +201,8 @@ export function RequestCompany() {
           <TextField label="Licence number" name="licenceNumber" optional value={f.licenceNumber} onChange={set("licenceNumber")} />
         </div>
         <TextField label="Company registration number" name="registrationNumber" optional value={f.registrationNumber} onChange={set("registrationNumber")} />
-        <CheckboxField label="I agree to the terms of use and have read the privacy notice." checked={agreed} onChange={setAgreed} disabled={busy} />
-        <div className="max-w-64"><Button type="submit" variant="dark" loading={busy} loadingLabel="Setting up" disabled={!agreed || f.companyName.trim().length < 2}>Set up my company</Button></div>
+        <CheckboxField label={<TermsLabel />} checked={agreed} onChange={setAgreed} disabled={busy} />
+        <div className="max-w-64"><Button type="submit" variant="dark" loading={busy} loadingLabel="Setting up" disabled={!agreed || f.companyName.trim().length < 2}>{client ? "Add client company" : "Set up my company"}</Button></div>
       </form>
     </section>
   );

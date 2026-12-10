@@ -174,7 +174,7 @@ export function SelectField({ label, name, error, optional, children, ref, ...re
 }
 
 interface CheckboxFieldProps {
-  label: string;
+  label: ReactNode;
   checked: boolean;
   onChange: (checked: boolean) => void;
   disabled?: boolean;

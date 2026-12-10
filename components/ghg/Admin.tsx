@@ -153,13 +153,14 @@ function SettingsCard() {
   );
 }
 
-function SettingsForm({ initial }: { initial: { consistencyThresholdPct: number | null; evidencePolicy: string } }) {
+function SettingsForm({ initial }: { initial: { consistencyThresholdPct: number | null; evidencePolicy: string; nextSubmissionDate: string | null } }) {
   const [pct, setPct] = useState(initial.consistencyThresholdPct === null ? "" : String(initial.consistencyThresholdPct));
   const [policy, setPolicy] = useState(initial.evidencePolicy);
+  const [nextDate, setNextDate] = useState(initial.nextSubmissionDate ?? "");
   const { busy, error, notice, run } = useAct();
   function save(e: FormEvent) {
     e.preventDefault();
-    void run("settings", (t) => adminApi.saveSettings(t, { consistencyThresholdPct: pct, evidencePolicy: policy }), "Saved. Quarters are checked against these from now on.");
+    void run("settings", (t) => adminApi.saveSettings(t, { consistencyThresholdPct: pct, evidencePolicy: policy, nextSubmissionDate: nextDate }), "Saved. Quarters are checked against these from now on.");
   }
   return (
     <form onSubmit={save} className="space-y-4 rounded-lg bg-white p-5 sm:p-6" noValidate>
@@ -172,6 +173,7 @@ function SettingsForm({ initial }: { initial: { consistencyThresholdPct: number 
           <option value="warn">Gets a warning</option>
           <option value="block">Stops approval (an approver can waive with a reason)</option>
         </SelectField>
+        <TextField label="Date of the next quarterly submission" name="nextSubmission" type="date" optional hint="Confirm the date with NUPRC first. Leave empty and the dashboard says it is not set." value={nextDate} onChange={(e) => setNextDate(e.target.value)} />
       </div>
       <div className="max-w-48"><Button type="submit" variant="ghg" loading={busy === "settings"} loadingLabel="Saving">Save rules</Button></div>
     </form>

@@ -7,6 +7,7 @@ import { ghg, GhgFailure, PLAN_LABELS, setupApi, type CompanySetup, type Facilit
 import { getToken } from "@/lib/session";
 import Link from "next/link";
 import { CompanyGate } from "./CompanyGate";
+import { RequestCompany } from "./SignUp";
 import { TeamCard } from "./Team";
 import { useGhg } from "./GhgContext";
 import { Card, FileButton, PageTitle, ReadOnlyNotice } from "./ui";
@@ -73,7 +74,7 @@ function Inner({ companyId }: { companyId: string }) {
       <div className="mt-2 flex flex-wrap items-center gap-3">
         <div className="w-28"><Button variant="secondary" disabled={at === 0} onClick={() => go(STEPS[at - 1].key)}>Back</Button></div>
         <div className="w-28"><Button variant="ghg" disabled={at === STEPS.length - 1} onClick={() => go(STEPS[at + 1].key)}>Continue</Button></div>
-        <Link href="/ghg" className="inline-flex min-h-11 items-center px-2 text-base underline underline-offset-2">Save and finish later</Link>
+        <Link href="/ghg" onClick={() => { try { window.sessionStorage.setItem("ghg.setup.later", "1"); } catch { /* the setup is offered again next time */ } }} className="inline-flex min-h-11 items-center px-2 text-base underline underline-offset-2">Save and finish later</Link>
       </div>
     </div>
   );
@@ -305,6 +306,9 @@ function PlanStep({ companyId, d, canWrite, onChanged }: StepProps & { onChanged
         ))}
       </div>
       <TeamCard companyId={companyId} />
+      {p.key === "consultant" && canWrite && (
+        <div className="mb-6 rounded-lg bg-white p-5"><RequestCompany client /></div>
+      )}
       <p className="text-sm text-gray-700">All paid plans: annual invoice and purchase order accepted. The platform prepares your filing. Your responsible officer reviews and signs it.</p>
     </>
   );

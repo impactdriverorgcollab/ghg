@@ -364,6 +364,8 @@ export interface MarsNotification {
   action_status: string | null;
   repair_description: string | null;
   retasking_requested: boolean;
+  potential_source: string | null;
+  files: { id: string; file_name: string; size_bytes: number; scan_status: "clean" | "unscanned"; note: string | null }[];
 }
 export interface TargetProgress {
   id: string;
@@ -432,6 +434,7 @@ export interface SourceImportReport {
 export interface GhgSettings {
   consistencyThresholdPct: number | null;
   evidencePolicy: "off" | "warn" | "block";
+  nextSubmissionDate: string | null;
 }
 export interface ImportRowResult {
   row: number;
@@ -491,6 +494,23 @@ export const ghg = {
   addTarget: (t: string, c: string, body: Record<string, string>) => call<unknown>(t, `/companies/${c}/targets`, { method: "POST", body: JSON.stringify(body) }),
   removeTarget: (t: string, c: string, id: string) => call<unknown>(t, `/companies/${c}/targets/${id}`, { method: "DELETE" }),
   series: (t: string, c: string, grain: Grain, y: number, q: number) => call<TrendPoint[]>(t, `/companies/${c}/series${qs({ grain, year: y, quarter: q })}`),
+  dashboardCards: (t: string, c: string, y: number, q: number) => call<DashboardCards>(t, `/companies/${c}/quarters/${y}/${q}/dashboard-cards`),
+  breakdown: (t: string, c: string, y: number, q: number) => call<Breakdown>(t, `/companies/${c}/quarters/${y}/${q}/breakdown`),
+  addMarsFile: async (t: string, marsId: string, file: File, note: string) => {
+    const form = new FormData();
+    form.append("file", file);
+    if (note.trim()) form.append("note", note.trim());
+    let res: Response;
+    try {
+      res = await fetch(`${API}/ghg/mars/${marsId}/files`, { method: "POST", headers: { Authorization: `Bearer ${t}`, Accept: "application/json" }, body: form });
+    } catch {
+      throw new GhgFailure("We could not reach the server. Check your connection and try again.", 0);
+    }
+    const body = (await res.json().catch(() => null)) as { message?: string } | null;
+    if (!res.ok) throw new GhgFailure(body?.message ?? "Something went wrong. Try again.", res.status);
+    return body;
+  },
+  removeMarsFile: (t: string, id: string) => call<unknown>(t, `/mars-files/${id}`, { method: "DELETE" }),
   evidenceOverview: (t: string, c: string, y: number, q: number) => call<EvidenceOverview>(t, `/companies/${c}/quarters/${y}/${q}/evidence-overview`),
   activity: (t: string, c: string, y: number, q: number) => call<{ sources: ActivitySource[]; rows: ActivityRow[] }>(t, `/companies/${c}/quarters/${y}/${q}/activity`),
   saveActivity: (t: string, body: Record<string, unknown>) => call<unknown>(t, "/activity", { method: "POST", body: JSON.stringify(body) }),
@@ -661,7 +681,7 @@ export const adminApi = {
   resendEmail: (t: string, id: string) => call<unknown>(t, `/admin/emails/${id}/resend`, { method: "POST" }),
   audit: (t: string, companyId?: string) => call<AuditRow[]>(t, `/admin/audit${qs({ companyId })}`),
   settings: (t: string) => call<GhgSettings>(t, "/admin/settings"),
-  saveSettings: (t: string, body: { consistencyThresholdPct: string; evidencePolicy: string }) => call<GhgSettings>(t, "/admin/settings", { method: "PUT", body: JSON.stringify(body) }),
+  saveSettings: (t: string, body: { consistencyThresholdPct: string; evidencePolicy: string; nextSubmissionDate: string }) => call<GhgSettings>(t, "/admin/settings", { method: "PUT", body: JSON.stringify(body) }),
   accept: (t: string, token: string) => call<{ role: GhgRole; companyName: string | null }>(t, "/invitations/accept", { method: "POST", body: JSON.stringify({ token }) }),
   /** Public: what an invitation link is for. No sign-in needed. */
   lookup: async (token: string): Promise<InvitationLookup> => {
@@ -765,3 +785,14 @@ export const teamApi = {
   resend: (t: string, id: string) => call<unknown>(t, `/invitations/${id}/resend`, { method: "POST" }),
   revoke: (t: string, id: string) => call<unknown>(t, `/invitations/${id}`, { method: "DELETE" }),
 };
+
+export interface DashboardCards {
+  dataComplete: { rows: number; filled: number; total: number; pct: number | null };
+  methodology: { byFramework: { framework: string; tonnes: number; rows: number }[]; lowestTier: number | null; tier3Plan: "added" | "missing" | "not_needed" | "unknown" };
+  nextSubmission: string | null;
+}
+export interface Breakdown {
+  byFacility: { name: string; total: number; incomplete: number }[];
+  byCategory: { name: string; total: number; incomplete: number }[];
+  bySource: { name: string; total: number; incomplete: number }[];
+}

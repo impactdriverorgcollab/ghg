@@ -4,6 +4,7 @@ import { useCallback, useState, type FormEvent, type ReactNode } from "react";
 import { Loaded, useResource } from "@/components/dashboard/resource";
 import { Alert, Button, CheckboxField, SelectField, TextAreaField, TextField } from "@/components/ui/form";
 import { ghg, type Facility, type MarsNotification } from "@/lib/ghg";
+import { FileButton } from "./ui";
 import { getToken } from "@/lib/session";
 import { useGhg } from "./GhgContext";
 import { Card } from "./ui";
@@ -28,7 +29,7 @@ const label = (m: Record<string, string>, k: string | null) => (k ? (m[k] ?? k) 
 type Form = Record<string, string | boolean>;
 const EMPTY: Form = {
   facilityId: "", notifiedOn: "", reference: "", status: "received", summary: "",
-  priorityTier: "", detectedOn: "", detectedTimeUtc: "", satelliteSensor: "", latitude: "", longitude: "", emissionRate: "", emissionRateUnit: "", emissionRateUncertainty: "", sector: "", focalPoint: "",
+  priorityTier: "", potentialSource: "", detectedOn: "", detectedTimeUtc: "", satelliteSensor: "", latitude: "", longitude: "", emissionRate: "", emissionRateUnit: "", emissionRateUncertainty: "", sector: "", focalPoint: "",
   verificationStatus: "", operationalContext: "", equipmentTag: "", measurementMethod: "", releaseStartedOn: "", releaseEndedOn: "", methaneReleasedT: "", actionStatus: "", repairDescription: "", retaskingRequested: false,
   response: "", respondedOn: "",
 };
@@ -56,7 +57,7 @@ function fromRow(m: MarsNotification): Form {
   const s = (v: string | number | null) => (v === null ? "" : String(v));
   return {
     facilityId: m.facility_id, notifiedOn: m.notified_on, reference: s(m.reference), status: m.status, summary: m.summary,
-    priorityTier: s(m.priority_tier), detectedOn: s(m.detected_on), detectedTimeUtc: s(m.detected_time_utc), satelliteSensor: s(m.satellite_sensor), latitude: s(m.latitude), longitude: s(m.longitude),
+    priorityTier: s(m.priority_tier), potentialSource: s(m.potential_source), detectedOn: s(m.detected_on), detectedTimeUtc: s(m.detected_time_utc), satelliteSensor: s(m.satellite_sensor), latitude: s(m.latitude), longitude: s(m.longitude),
     emissionRate: s(m.emission_rate), emissionRateUnit: s(m.emission_rate_unit), emissionRateUncertainty: s(m.emission_rate_uncertainty), sector: s(m.sector), focalPoint: s(m.focal_point),
     verificationStatus: s(m.verification_status), operationalContext: s(m.operational_context), equipmentTag: s(m.equipment_tag), measurementMethod: s(m.measurement_method),
     releaseStartedOn: s(m.release_started_on), releaseEndedOn: s(m.release_ended_on), methaneReleasedT: s(m.methane_released_t), actionStatus: s(m.action_status), repairDescription: s(m.repair_description),
@@ -118,6 +119,7 @@ export function MarsSection({ companyId, facilities }: { companyId: string; faci
           <Choice name="marsRateUnit" text="Rate unit" value={str("emissionRateUnit")} options={RATE} set={setV("emissionRateUnit")} />
           <TextField label="Uncertainty of the rate" name="marsUncertainty" optional value={str("emissionRateUncertainty")} onChange={set("emissionRateUncertainty")} />
           <Choice name="marsSector" text="Sector" value={str("sector")} options={SECTOR} set={setV("sector")} />
+          <TextField label="Likely source" name="marsSource" optional value={str("potentialSource")} onChange={set("potentialSource")} />
           <TextField label="Person responsible for the investigation" name="marsFocal" optional value={str("focalPoint")} onChange={set("focalPoint")} />
           <div className="sm:col-span-2"><TextAreaField label="What the alert was about" name="marsSummary" rows={2} value={str("summary")} onChange={set("summary")} /></div>
         </Part>
@@ -133,7 +135,7 @@ export function MarsSection({ companyId, facilities }: { companyId: string; faci
           <Choice name="marsAction" text="Action status" value={str("actionStatus")} options={ACTION} set={setV("actionStatus")} />
           <div className="sm:col-span-2"><TextAreaField label="Repair or intervention carried out" name="marsRepair" optional rows={2} value={str("repairDescription")} onChange={set("repairDescription")} /></div>
           <div className="sm:col-span-2"><CheckboxField label="Ask IMEO for a new satellite pass to confirm the plume has stopped" checked={f.retaskingRequested === true} onChange={(v) => setF({ ...f, retaskingRequested: v })} /></div>
-          <p className="text-sm text-gray-700 sm:col-span-2">Attach work orders, survey video or sensor logs on the Evidence screen.</p>
+          <p className="text-sm text-gray-700 sm:col-span-2">Save the alert first, then attach plume images, survey stills, work orders or sensor logs to it from the list below.</p>
           <SelectField label="Status of this alert" name="marsStatus" value={str("status")} onChange={set("status")}>
             {Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </SelectField>
@@ -160,6 +162,7 @@ export function MarsSection({ companyId, facilities }: { companyId: string; faci
                   <p className="text-sm text-gray-700">{STATUS[m.status]}. {m.priority_tier ? `${label(TIER, m.priority_tier)}. ` : ""}{m.status === "received" || m.status === "investigating" ? `Public listing date if unanswered: ${m.disclosure_deadline}, ${daysLeft(m.disclosure_deadline)}. ` : ""}</p>
                   <p className="text-sm text-gray-700">Found: {label(VERIFY, m.verification_status)}. Action: {label(ACTION, m.action_status)}. Methane released: {m.methane_released_t === null ? "Not entered" : `${m.methane_released_t} tonnes`}.</p>
                   <p className="text-sm text-gray-700">Answer to IMEO: {m.response ?? "Not provided"}.</p>
+                  <MarsFiles m={m} canWrite={canWrite} onChanged={reload} />
                 </div>
                 {canWrite && <button type="button" onClick={() => { setEditing(m.id); setF(fromRow(m)); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="min-h-11 text-sm underline underline-offset-2">Edit</button>}
               </li>
@@ -168,5 +171,52 @@ export function MarsSection({ companyId, facilities }: { companyId: string; faci
         )}
       </Loaded>
     </Card>
+  );
+}
+
+/** Files on one alert: plume images, survey stills, work orders, sensor logs. Checked and virus scanned like evidence files. */
+function MarsFiles({ m, canWrite, onChanged }: { m: MarsNotification; canWrite: boolean; onChanged: () => void }) {
+  const [file, setFile] = useState<File | null>(null);
+  const [key, setKey] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function act(fn: (t: string) => Promise<unknown>) {
+    const token = getToken();
+    if (!token || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      await fn(token);
+      setFile(null);
+      setKey((n) => n + 1);
+      onChanged();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Something went wrong. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="space-y-2 pt-1">
+      {m.files.length === 0 ? <p className="text-sm text-gray-700">No files attached.</p> : (
+        <ul className="space-y-1">
+          {m.files.map((f) => (
+            <li key={f.id} className="flex flex-wrap items-center gap-3 text-sm text-gray-900">
+              <span className="min-w-0 break-words">{f.file_name}</span>
+              <span className="text-gray-700">{f.scan_status === "clean" ? "Virus checked" : "Not virus checked"}</span>
+              <FileButton path={`/mars-files/${f.id}`} label="Download" />
+              {canWrite && <button type="button" disabled={busy} onClick={() => void act((t) => ghg.removeMarsFile(t, f.id))} className="min-h-11 underline underline-offset-2">Remove {f.file_name}</button>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {canWrite && (
+        <div className="flex flex-wrap items-center gap-3">
+          <input key={key} type="file" aria-label={`Attach a file to the alert of ${m.notified_on}`} accept=".pdf,.png,.jpg,.jpeg,.xlsx,.docx,.csv,.txt" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="block min-h-11 max-w-xs rounded-lg border border-gray-500 bg-white px-3 py-2 text-sm text-gray-900 file:mr-3 file:rounded-lg file:border-0 file:bg-gray-100 file:px-3 file:py-1 file:font-semibold file:text-gray-900" />
+          <div className="w-40"><Button variant="secondary" loading={busy} loadingLabel="Attaching" disabled={!file} onClick={() => file && void act((t) => ghg.addMarsFile(t, m.id, file, ""))}>Attach file</Button></div>
+        </div>
+      )}
+      {error && <Alert>{error}</Alert>}
+    </div>
   );
 }
