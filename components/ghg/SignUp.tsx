@@ -6,7 +6,7 @@ import { SignInShell } from "@/components/auth/SignInShell";
 import { Loaded, useResource } from "@/components/dashboard/resource";
 import { Alert, Button, CheckboxField, isStrongPassword, PASSWORD_RULES, PasswordField, SelectField, StrengthMeter, TextField } from "@/components/ui/form";
 import { ApiFailure, register } from "@/lib/api";
-import { GHG_PLATFORM_NAME, JOB_ROLE_LABELS, requestApi, type AccessRequestRow } from "@/lib/ghg";
+import { GHG_PLATFORM_NAME, JOB_ROLE_LABELS, PLAN_LABELS, requestApi, type AccessRequestRow } from "@/lib/ghg";
 import { getToken } from "@/lib/session";
 import { Card } from "./ui";
 
@@ -160,6 +160,7 @@ export function AccessRequestsCard({ onDecided }: { onDecided: () => void }) {
   const [open, setOpen] = useState<string | null>(null);
   const [code, setCode] = useState("");
   const [note, setNote] = useState("");
+  const [plan, setPlan] = useState("explore");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -169,7 +170,7 @@ export function AccessRequestsCard({ onDecided }: { onDecided: () => void }) {
     setBusy(true);
     setError("");
     try {
-      await requestApi.decide(token, r.id, { approve, abbreviation: approve ? code.trim() : undefined, note: note.trim() || undefined });
+      await requestApi.decide(token, r.id, { approve, abbreviation: approve ? code.trim() : undefined, note: note.trim() || undefined, plan: approve ? plan : undefined });
       setOpen(null);
       setCode("");
       setNote("");
@@ -199,6 +200,9 @@ export function AccessRequestsCard({ onDecided }: { onDecided: () => void }) {
                     <div className="max-w-xl space-y-3">
                       {error && <Alert>{error}</Alert>}
                       <TextField label="Short code for the company" name={`code-${r.id}`} value={code} onChange={(e) => setCode(e.target.value)} />
+                      <SelectField label="Plan to start on" name={`plan-${r.id}`} value={plan} onChange={(e) => setPlan(e.target.value)}>
+                        {Object.entries(PLAN_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                      </SelectField>
                       <TextField label="Note (needed if you decline)" name={`note-${r.id}`} optional value={note} onChange={(e) => setNote(e.target.value)} />
                       <div className="flex flex-wrap gap-3">
                         <Button type="button" variant="dark" loading={busy} loadingLabel="Saving" disabled={!code.trim()} onClick={() => void decide(r, true)}>Approve and open</Button>

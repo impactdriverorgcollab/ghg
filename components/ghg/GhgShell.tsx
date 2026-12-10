@@ -52,7 +52,13 @@ const GROUPS: { label: string; items: NavItem[]; adminOnly?: boolean }[] = [
       { name: "Upload Excel", href: "/ghg/import", icon: UploadIcon },
     ],
   },
-  { label: "Company", items: [{ name: "People and roles", href: "/ghg/people", icon: UsersIcon }] },
+  {
+    label: "Company",
+    items: [
+      { name: "Company setup", href: "/ghg/setup", icon: ClipboardCheckIcon },
+      { name: "People and roles", href: "/ghg/people", icon: UsersIcon },
+    ],
+  },
   {
     label: "Administration",
     adminOnly: true,

@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useState, type FormEvent, type ReactNode } from "react";
 import { Loaded, useResource } from "@/components/dashboard/resource";
 import { Alert, Button, SelectField, TextField } from "@/components/ui/form";
-import { adminApi, ghg, GHG_ROLE_LABELS, STATUS_LABELS, type GhgRole } from "@/lib/ghg";
+import { adminApi, ghg, GHG_ROLE_LABELS, PLAN_LABELS, setupApi, STATUS_LABELS, type AdminCompany, type GhgRole, type PlanKey } from "@/lib/ghg";
 import { getToken } from "@/lib/session";
 import { useGhg } from "./GhgContext";
 import { actionLabel, detailText } from "./labels";
@@ -241,11 +241,12 @@ function OperatorsInner() {
       <Loaded resource={res} reload={reload} empty={(d) => (d.length === 0 ? "No operator has been added yet." : null)}>
         {(rows) => (
           <div className="overflow-x-auto rounded-lg bg-white">
-            <table className="w-full min-w-xl text-left text-base">
+            <table className="w-full min-w-3xl text-left text-base">
               <caption className="sr-only">Operators</caption>
               <thead>
                 <tr className="border-b border-gray-200 text-sm text-gray-700">
                   <th scope="col" className="px-5 py-3 font-normal">Operator</th>
+                  <th scope="col" className="px-5 py-3 font-normal">Plan</th>
                   <th scope="col" className="px-5 py-3 text-right font-normal">Facilities</th>
                   <th scope="col" className="px-5 py-3 text-right font-normal">People</th>
                   <th scope="col" className="px-5 py-3 text-right font-normal">Waiting</th>
@@ -257,6 +258,7 @@ function OperatorsInner() {
                 {rows.map((c) => (
                   <tr key={c.id}>
                     <td className="px-5 py-3 text-gray-900">{c.name} <span className="text-gray-600">({c.abbreviation})</span></td>
+                    <td className="px-5 py-3"><PlanCell company={c} onSaved={reload} /></td>
                     <td className="px-5 py-3 text-right tabular-nums text-gray-900">{c.facilities}</td>
                     <td className="px-5 py-3 text-right tabular-nums text-gray-900">{c.people}</td>
                     <td className="px-5 py-3 text-right tabular-nums text-gray-900">{c.waiting}</td>
@@ -487,6 +489,25 @@ function AuditInner() {
           </ul>
         )}
       </Loaded>
+    </div>
+  );
+}
+
+/** The plan a company is on. The administrator sets it after the commercial terms are agreed. Extra facilities are bought one by one. */
+function PlanCell({ company, onSaved }: { company: AdminCompany; onSaved: () => void }) {
+  const [plan, setPlan] = useState<PlanKey>(company.plan);
+  const [extra, setExtra] = useState(String(company.extra_facilities));
+  const { busy, error, run } = useAct();
+  const changed = plan !== company.plan || Number(extra) !== company.extra_facilities;
+  return (
+    <div className="min-w-44 space-y-2">
+      <SelectField label={`Plan for ${company.name}`} name={`plan-${company.id}`} value={plan} onChange={(e) => setPlan(e.target.value as PlanKey)}>
+        {Object.entries(PLAN_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+      </SelectField>
+      {plan === "operator" && <TextField label="Extra facilities" name={`extra-${company.id}`} inputMode="numeric" value={extra} onChange={(e) => setExtra(e.target.value)} />}
+      {company.requested_plan && company.requested_plan !== company.plan && <p className="text-sm text-gray-700">Asked for {PLAN_LABELS[company.requested_plan]}.</p>}
+      {error && <p className="text-sm text-red-900">{error}</p>}
+      {changed && <div className="max-w-28"><Button variant="secondary" loading={busy === "plan"} loadingLabel="Saving" onClick={() => void run("plan", (t) => setupApi.setPlan(t, company.id, { plan, extraFacilities: Number(extra) || 0 }), "Plan saved.", onSaved)}>Save plan</Button></div>}
     </div>
   );
 }

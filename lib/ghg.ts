@@ -336,6 +336,28 @@ export interface MarsNotification {
   status: "received" | "investigating" | "responded" | "closed";
   response: string | null;
   responded_on: string | null;
+  disclosure_deadline: string;
+  priority_tier: string | null;
+  detected_on: string | null;
+  detected_time_utc: string | null;
+  satellite_sensor: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  emission_rate: number | null;
+  emission_rate_unit: string | null;
+  emission_rate_uncertainty: string | null;
+  sector: string | null;
+  focal_point: string | null;
+  verification_status: string | null;
+  operational_context: string | null;
+  equipment_tag: string | null;
+  measurement_method: string | null;
+  release_started_on: string | null;
+  release_ended_on: string | null;
+  methane_released_t: number | null;
+  action_status: string | null;
+  repair_description: string | null;
+  retasking_requested: boolean;
 }
 export interface TargetProgress {
   id: string;
@@ -456,7 +478,7 @@ export const ghg = {
   grantRole: (t: string, body: { email: string; role: GhgRole; companyId: string }) => call<unknown>(t, "/admin/roles", { method: "POST", body: JSON.stringify(body) }),
 
   mars: (t: string, c: string) => call<MarsNotification[]>(t, `/companies/${c}/mars`),
-  saveMars: (t: string, body: Record<string, string>, id?: string) => call<unknown>(t, id ? `/mars/${id}` : "/mars", { method: id ? "PUT" : "POST", body: JSON.stringify(body) }),
+  saveMars: (t: string, body: Record<string, string | boolean>, id?: string) => call<unknown>(t, id ? `/mars/${id}` : "/mars", { method: id ? "PUT" : "POST", body: JSON.stringify(body) }),
   targetProgress: (t: string, c: string) => call<TargetProgress[]>(t, `/companies/${c}/target-progress`),
   addTarget: (t: string, c: string, body: Record<string, string>) => call<unknown>(t, `/companies/${c}/targets`, { method: "POST", body: JSON.stringify(body) }),
   removeTarget: (t: string, c: string, id: string) => call<unknown>(t, `/companies/${c}/targets/${id}`, { method: "DELETE" }),
@@ -573,6 +595,9 @@ export interface AdminCompany {
   people: number;
   waiting: number;
   last_activity: string | null;
+  plan: PlanKey;
+  requested_plan: PlanKey | null;
+  extra_facilities: number;
 }
 export interface AdminPerson {
   id: string;
@@ -668,5 +693,59 @@ export const requestApi = {
   submit: (t: string, body: { companyName: string; jobRole: string; licenceType?: string; licenceNumber?: string; registrationNumber?: string; acceptedTerms: boolean }) =>
     call<{ id: string }>(t, "/access-requests", { method: "POST", body: JSON.stringify(body) }),
   list: (t: string, status?: string) => call<AccessRequestRow[]>(t, `/admin/access-requests${qs({ status })}`),
-  decide: (t: string, id: string, body: { approve: boolean; abbreviation?: string; note?: string }) => call<{ status: string }>(t, `/admin/access-requests/${id}/decision`, { method: "POST", body: JSON.stringify(body) }),
+  decide: (t: string, id: string, body: { approve: boolean; abbreviation?: string; note?: string; plan?: string }) => call<{ status: string }>(t, `/admin/access-requests/${id}/decision`, { method: "POST", body: JSON.stringify(body) }),
+};
+
+export type PlanKey = "explore" | "operator" | "enterprise" | "consultant";
+export const PLAN_LABELS: Record<PlanKey, string> = { explore: "Explore", operator: "Operator", enterprise: "Enterprise", consultant: "Consultant" };
+export interface CompanySetup {
+  company: {
+    id: string;
+    name: string;
+    abbreviation: string;
+    company_type: string | null;
+    registration_number: string | null;
+    reporting_boundary: string | null;
+    current_method: string | null;
+    reports_today: string | null;
+    main_need: string | null;
+    expected_facilities: number | null;
+    expected_users: number | null;
+    plan: PlanKey;
+    extra_facilities: number;
+    requested_plan: PlanKey | null;
+    setup_saved_at: string | null;
+  };
+  licences: { id: string; kind: string; number: string; interest: string }[];
+  plan: { key: PlanKey; label: string; facilityLimit: number | null; userLimit: number | null; features: string[]; used: { facilities: number; users: number } };
+}
+export interface FacilityImportReport {
+  fileSha256: string;
+  rows: { row: number; name: string | null; action: "create" | "exists" | "error"; issues: Issue[] }[];
+  created: number;
+  existing: number;
+  errors: number;
+  saved: boolean;
+}
+export const setupApi = {
+  get: (t: string, c: string) => call<CompanySetup>(t, `/companies/${c}/setup`),
+  save: (t: string, c: string, body: Record<string, string>) => call<CompanySetup>(t, `/companies/${c}/setup`, { method: "PUT", body: JSON.stringify(body) }),
+  addLicence: (t: string, c: string, body: { kind: string; number: string; interest: string }) => call<{ id: string }>(t, `/companies/${c}/licences`, { method: "POST", body: JSON.stringify(body) }),
+  removeLicence: (t: string, c: string, id: string) => call<unknown>(t, `/companies/${c}/licences/${id}`, { method: "DELETE" }),
+  requestPlan: (t: string, c: string, plan: PlanKey) => call<unknown>(t, `/companies/${c}/plan-request`, { method: "POST", body: JSON.stringify({ plan }) }),
+  setPlan: (t: string, c: string, body: { plan: PlanKey; extraFacilities?: number }) => call<unknown>(t, `/admin/companies/${c}/plan`, { method: "PUT", body: JSON.stringify(body) }),
+  importFacilities: async (t: string, c: string, file: File, commit: boolean) => {
+    const form = new FormData();
+    form.append("commit", String(commit));
+    form.append("file", file);
+    let res: Response;
+    try {
+      res = await fetch(`${API}/ghg/companies/${c}/facilities-excel`, { method: "POST", headers: { Authorization: `Bearer ${t}`, Accept: "application/json" }, body: form });
+    } catch {
+      throw new GhgFailure("We could not reach the server. Check your connection and try again.", 0);
+    }
+    const body = (await res.json().catch(() => null)) as (FacilityImportReport & { message?: string; issues?: Issue[] }) | null;
+    if (!res.ok) throw new GhgFailure(body?.message ?? "Something went wrong. Try again.", res.status, Array.isArray(body?.issues) ? body!.issues : []);
+    return body as FacilityImportReport;
+  },
 };
