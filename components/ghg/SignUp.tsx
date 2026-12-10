@@ -2,9 +2,8 @@
 
 import Link from "next/link";
 import { useCallback, useState, type FormEvent } from "react";
-import { SignInShell } from "@/components/auth/SignInShell";
 import { Loaded, useResource } from "@/components/dashboard/resource";
-import { Alert, Button, CheckboxField, isStrongPassword, PASSWORD_RULES, PasswordField, SelectField, StrengthMeter, TextField } from "@/components/ui/form";
+import { Alert, Button, CheckboxField, PasswordField, SelectField, TextField } from "@/components/ui/form";
 import { ApiFailure, register } from "@/lib/api";
 import { GHG_PLATFORM_NAME, JOB_ROLE_LABELS, PLAN_LABELS, requestApi, type AccessRequestRow } from "@/lib/ghg";
 import { getToken } from "@/lib/session";
@@ -12,45 +11,59 @@ import { Card } from "./ui";
 
 const KEY = "ghg-signup";
 const roles = Object.entries(JOB_ROLE_LABELS);
-// The shared Impact Driver account only knows four organisation roles. Our own, finer role is kept on the company request.
+// The shared Impact Driver account only knows four organisation roles. Our own, finer role is kept on the company.
 const ACCOUNT_ROLE: Record<string, string> = { compliance_hse: "analyst", operations: "manager", consultant: "analyst", executive: "executive", other: "other" };
-const NOTE = "Anyone can create an account. Your company is opened for filing only after the administrator checks it.";
 
-/** What the person typed at sign-up, so the company step starts filled in. */
-function remembered() {
-  const start = { companyName: "", jobRole: "compliance_hse" };
-  try {
-    const saved = JSON.parse(window.localStorage.getItem(KEY) ?? "null") as { companyName?: string; jobRole?: string } | null;
-    if (saved) return { companyName: saved.companyName ?? "", jobRole: saved.jobRole && saved.jobRole in JOB_ROLE_LABELS ? saved.jobRole : start.jobRole };
-  } catch {
-    // start empty
-  }
-  return start;
+const POINTS = [
+  "Forms that follow the NUPRC inventory template, field by field",
+  "Checks that catch missing data and wrong totals before you submit",
+  "A review and sign-off step for your responsible officer",
+];
+
+/** Splits one "full name" box into the first and last name the account needs. Needs at least two words. */
+function splitName(full: string) {
+  const parts = full.trim().split(/\s+/).filter(Boolean);
+  if (parts.length < 2) return null;
+  return { firstName: parts.slice(0, -1).join(" "), lastName: parts[parts.length - 1] };
 }
 
-/** Stage 1 of sign-up: the account. The company is set up after sign-in, once the person has an account and a reason to share it. */
+/**
+ * The sign-up page, following the client's design: a deep green panel on the left that says what the product is for, and a short
+ * card on the right. Only the account is made here. The company is set up on the next screen, once the person has an account.
+ * The product stays neutral: no company name or logo.
+ */
 export function GhgSignUp() {
-  const [f, setF] = useState({ firstName: "", lastName: "", email: "", password: "", companyName: "", jobRole: "compliance_hse" });
+  const [f, setF] = useState({ fullName: "", email: "", password: "", companyName: "", jobRole: "compliance_hse" });
   const [agreed, setAgreed] = useState(false);
-  const [show, setShow] = useState<string | null>(null);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [done, setDone] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
-  const ready = f.firstName.trim() && f.lastName.trim() && /\S+@\S+\.\S+/.test(f.email) && f.companyName.trim().length >= 2 && isStrongPassword(f.password) && agreed;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (!ready || busy) return;
+    if (busy) return;
+    const found: Record<string, string> = {};
+    const name = splitName(f.fullName);
+    if (!name) found.fullName = "Enter your first and last name.";
+    if (!/\S+@\S+\.\S+/.test(f.email)) found.email = "Enter a valid email address, like name@yourcompany.com.";
+    if (f.password.length < 12) found.password = "Use at least 12 characters.";
+    else if (!/[a-z]/.test(f.password) || !/[A-Z]/.test(f.password) || !/\d/.test(f.password) || !/[^A-Za-z0-9]/.test(f.password)) found.password = "Use an uppercase letter, a lowercase letter, a number and a symbol.";
+    if (f.companyName.trim().length < 3) found.companyName = "Enter your registered company name.";
+    if (!agreed) found.terms = "Agree to the terms of use and the privacy notice to continue.";
+    setErrors(found);
+    if (Object.keys(found).length > 0 || !name) return;
     setBusy(true);
     setError("");
     try {
-      await register({ firstName: f.firstName.trim(), lastName: f.lastName.trim(), email: f.email.trim(), password: f.password, organizationName: f.companyName.trim(), organizationSize: "small", organizationRole: ACCOUNT_ROLE[f.jobRole] ?? "other" });
+      await register({ ...name, email: f.email.trim(), password: f.password, organizationName: f.companyName.trim(), organizationSize: "small", organizationRole: ACCOUNT_ROLE[f.jobRole] ?? "other" });
       try {
-        window.localStorage.setItem(KEY, JSON.stringify({ companyName: f.companyName.trim(), jobRole: f.jobRole }));
+        window.localStorage.setItem(KEY, JSON.stringify({ companyName: f.companyName.trim(), jobRole: f.jobRole, terms: true }));
       } catch {
         // the company step simply asks again
       }
-      setShow(f.email.trim());
+      setDone(f.email.trim());
     } catch (err) {
       setError(err instanceof ApiFailure ? (Object.values(err.fieldErrors)[0] ?? err.message) : "Something went wrong. Try again.");
       setBusy(false);
@@ -58,45 +71,78 @@ export function GhgSignUp() {
   }
 
   return (
-    <SignInShell>
-      <h1 className="text-center text-3xl font-semibold tracking-tight text-gray-900 sm:text-4xl">Create your account</h1>
-      <p className="mx-auto mt-1 max-w-md text-center text-sm text-gray-800 sm:text-base">{GHG_PLATFORM_NAME}. Takes about a minute. You set up your company on the next screen.</p>
-      {show ? (
-        <div className="mt-5 space-y-3">
-          <Alert tone="success">Your account is created. We sent a verification link to {show}. Open it, then sign in to set up your company.</Alert>
-          <Link href="/ghg/sign-in" className="flex h-12 items-center justify-center rounded-lg bg-primary-700 text-base font-semibold text-white hover:bg-primary-900">Go to sign in</Link>
-        </div>
-      ) : (
-        <form onSubmit={submit} noValidate className="mt-5 space-y-3">
-          {error && <Alert>{error}</Alert>}
-          <div className="grid grid-cols-2 gap-3">
-            <TextField label="First name" name="firstName" autoComplete="given-name" value={f.firstName} onChange={set("firstName")} />
-            <TextField label="Last name" name="lastName" autoComplete="family-name" value={f.lastName} onChange={set("lastName")} />
+    <main className="grid min-h-dvh bg-canvas lg:grid-cols-2">
+      <aside className="hidden flex-col justify-center bg-primary-900 px-12 text-white lg:flex xl:px-24">
+        <p className="mb-10 text-xl font-semibold">{GHG_PLATFORM_NAME}</p>
+        <h1 className="max-w-md text-4xl font-semibold leading-tight tracking-tight">Prepare your NUPRC emissions reports in one place</h1>
+        <p className="mt-5 max-w-md text-base leading-relaxed text-primary-300">Enter your data once, check it against the NUPRC templates, and produce the Excel file and draft report for your quarterly filing.</p>
+        <ol className="mt-8 max-w-md space-y-4">
+          {POINTS.map((p, i) => (
+            <li key={p} className="flex items-start gap-3 text-base">
+              <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full bg-primary-600 text-sm font-semibold text-white">{i + 1}</span>
+              <span>{p}</span>
+            </li>
+          ))}
+        </ol>
+      </aside>
+      <section className="flex items-center justify-center px-4 py-10">
+        <div className="w-full max-w-md">
+          <p className="mb-6 text-center text-xl font-semibold text-gray-900 lg:hidden">{GHG_PLATFORM_NAME}</p>
+          <div className="rounded-2xl border border-gray-200 bg-white p-6 sm:p-8">
+            <h2 className="text-2xl font-semibold tracking-tight text-gray-900">Create your free account</h2>
+            <p className="mt-1 text-base text-gray-700">Takes about a minute. You set up your company on the next screen.</p>
+            {done ? (
+              <div className="mt-6 space-y-4">
+                <Alert tone="success">Your account is created. We sent a verification link to {done}. Open it, then sign in to set up your company.</Alert>
+                <Link href="/ghg/sign-in" className="flex h-12 items-center justify-center rounded-lg bg-primary-700 text-base font-semibold text-white transition-colors hover:bg-primary-900">Go to sign in</Link>
+              </div>
+            ) : (
+              <form onSubmit={submit} noValidate className="mt-6 space-y-4">
+                {error && <Alert>{error}</Alert>}
+                <TextField large label="Full name" name="fullName" autoComplete="name" placeholder="Your full name" value={f.fullName} onChange={set("fullName")} error={errors.fullName} />
+                <TextField large label="Work email" name="email" type="email" autoComplete="email" inputMode="email" placeholder="name@yourcompany.com" hint="Use your company address. We use it to confirm your organisation." value={f.email} onChange={set("email")} error={errors.email} />
+                <PasswordField large label="Password" name="password" autoComplete="new-password" placeholder="At least 12 characters" value={f.password} onChange={set("password")} error={errors.password} />
+                <TextField large label="Company name" name="companyName" autoComplete="organization" placeholder="Registered company name" value={f.companyName} onChange={set("companyName")} error={errors.companyName} />
+                <div>
+                  <SelectField label="Your role" name="jobRole" value={f.jobRole} onChange={set("jobRole")}>
+                    {roles.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                  </SelectField>
+                  <p className="mt-1.5 text-sm text-gray-600">Options: compliance or HSE, operations, consultant, executive, other.</p>
+                </div>
+                <div>
+                  <CheckboxField label="I agree to the terms of use and have read the privacy notice." checked={agreed} onChange={setAgreed} disabled={busy} />
+                  {errors.terms && <p role="alert" className="text-sm text-red-700">{errors.terms}</p>}
+                </div>
+                <Button type="submit" variant="dark" loading={busy} loadingLabel="Creating">Create account</Button>
+                <p className="text-center text-base text-gray-800">Already have an account? <Link href="/ghg/sign-in" className="font-semibold text-primary-700 underline underline-offset-2">Sign in</Link></p>
+              </form>
+            )}
           </div>
-          <TextField label="Work email" name="email" type="email" autoComplete="email" inputMode="email" value={f.email} onChange={set("email")} />
-          <PasswordField label="Password" name="password" autoComplete="new-password" value={f.password} onChange={set("password")} />
-          <StrengthMeter password={f.password} />
-          <p className="text-sm text-gray-700">{PASSWORD_RULES.map((r) => r.label).join(", ")}.</p>
-          <TextField label="Company name" name="companyName" autoComplete="organization" value={f.companyName} onChange={set("companyName")} />
-          <SelectField label="Your role" name="jobRole" value={f.jobRole} onChange={set("jobRole")}>
-            {roles.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          </SelectField>
-          <CheckboxField label="I agree to the terms of use and have read the privacy notice." checked={agreed} onChange={setAgreed} disabled={busy} />
-          <Button type="submit" variant="dark" loading={busy} loadingLabel="Creating" disabled={!ready}>Create account</Button>
-          <p className="text-center text-sm text-gray-800">Already have an account? <Link href="/ghg/sign-in" className="font-semibold underline underline-offset-2">Sign in</Link></p>
-          <p className="text-center text-sm text-gray-700">{NOTE}</p>
-        </form>
-      )}
-    </SignInShell>
+        </div>
+      </section>
+    </main>
   );
 }
 
-/** Stage 2, shown inside the product to someone with an account and no company yet. Nothing opens until the administrator approves. */
+/** What the person typed at sign-up, so the company step starts filled in. */
+function remembered() {
+  const start = { companyName: "", jobRole: "compliance_hse", terms: false };
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(KEY) ?? "null") as { companyName?: string; jobRole?: string; terms?: boolean } | null;
+    if (saved) return { companyName: saved.companyName ?? "", jobRole: saved.jobRole && saved.jobRole in JOB_ROLE_LABELS ? saved.jobRole : start.jobRole, terms: saved.terms === true };
+  } catch {
+    // start empty
+  }
+  return start;
+}
+
+/**
+ * Stage 2, shown first after sign-in to someone with an account and no company: set the company up. The company exists at once on
+ * the free plan, so they can explore and enter data straight away. Filing features turn on after the administrator checks the company.
+ */
 export function RequestCompany() {
-  const load = useCallback((t: string) => requestApi.mine(t), []);
-  const [res, reload] = useResource(load);
   const [f, setF] = useState(() => ({ ...remembered(), licenceType: "OML", licenceNumber: "", registrationNumber: "" }));
-  const [agreed, setAgreed] = useState(false);
+  const [agreed, setAgreed] = useState(() => remembered().terms);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
@@ -108,61 +154,49 @@ export function RequestCompany() {
     setBusy(true);
     setError("");
     try {
-      await requestApi.submit(token, { ...f, licenceType: f.licenceNumber.trim() ? f.licenceType : undefined, acceptedTerms: agreed });
-      reload();
+      await requestApi.submit(token, { companyName: f.companyName, jobRole: f.jobRole, licenceType: f.licenceNumber.trim() ? f.licenceType : undefined, licenceNumber: f.licenceNumber, registrationNumber: f.registrationNumber, acceptedTerms: agreed });
+      // A full load, so the menu and the company list are read again for the new company.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full load on purpose, so the menu and company list are read again
+      window.location.href = "/ghg/setup";
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong. Try again.");
-    } finally {
       setBusy(false);
     }
   }
 
   return (
-    <Loaded resource={res} reload={reload}>
-      {({ request }) =>
-        request && request.status === "pending" ? (
-          <section className="max-w-xl space-y-3">
-            <h1 className="text-2xl font-semibold tracking-tight text-gray-900">Waiting for approval</h1>
-            <p className="text-base text-gray-700">We have your request to set up {request.company_name}. The administrator checks the company and licence details first. You can sign in again later to see the answer.</p>
-          </section>
-        ) : (
-          <section className="max-w-xl space-y-3">
-            <h1 className="text-2xl font-semibold tracking-tight text-gray-900">Set up your company</h1>
-            {request?.status === "rejected" && <Alert>Your last request was declined{request.decision_note ? `: ${request.decision_note}` : "."} You can correct the details and ask again.</Alert>}
-            <p className="text-base text-gray-700">Tell us which company you report for. The administrator checks it before filing opens. Ask for operational data only comes later, inside the product.</p>
-            <form onSubmit={submit} noValidate className="space-y-4">
-              {error && <Alert>{error}</Alert>}
-              <TextField label="Registered company name" name="companyName" value={f.companyName} onChange={set("companyName")} />
-              <SelectField label="Your role" name="jobRole" value={f.jobRole} onChange={set("jobRole")}>
-                {roles.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-              </SelectField>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <SelectField label="Licence type" name="licenceType" optional value={f.licenceType} onChange={set("licenceType")}>
-                  <option value="OML">OML</option>
-                  <option value="OPL">OPL</option>
-                  <option value="PPL">PPL</option>
-                </SelectField>
-                <TextField label="Licence number" name="licenceNumber" optional value={f.licenceNumber} onChange={set("licenceNumber")} />
-              </div>
-              <TextField label="Company registration number" name="registrationNumber" optional value={f.registrationNumber} onChange={set("registrationNumber")} />
-              <CheckboxField label="I agree to the terms of use and have read the privacy notice." checked={agreed} onChange={setAgreed} disabled={busy} />
-              <div className="max-w-64"><Button type="submit" variant="dark" loading={busy} loadingLabel="Sending" disabled={!agreed || f.companyName.trim().length < 2}>Ask for approval</Button></div>
-            </form>
-          </section>
-        )
-      }
-    </Loaded>
+    <section className="max-w-xl space-y-3">
+      <h1 className="text-2xl font-semibold tracking-tight text-gray-900">Set up your company</h1>
+      <p className="text-base text-gray-700">Start here. Tell us which company you report for. You can explore the platform and enter data straight away. We check your company and licence details before the filing-ready Excel, the draft report and sign-off turn on. You can add the rest of the setup on the next screens and finish later.</p>
+      <form onSubmit={submit} noValidate className="space-y-4">
+        {error && <Alert>{error}</Alert>}
+        <TextField label="Registered company name" name="companyName" value={f.companyName} onChange={set("companyName")} />
+        <SelectField label="Your role" name="jobRole" value={f.jobRole} onChange={set("jobRole")}>
+          {roles.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+        </SelectField>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <SelectField label="Licence type" name="licenceType" optional value={f.licenceType} onChange={set("licenceType")}>
+            <option value="OML">OML</option>
+            <option value="OPL">OPL</option>
+            <option value="PPL">PPL</option>
+          </SelectField>
+          <TextField label="Licence number" name="licenceNumber" optional value={f.licenceNumber} onChange={set("licenceNumber")} />
+        </div>
+        <TextField label="Company registration number" name="registrationNumber" optional value={f.registrationNumber} onChange={set("registrationNumber")} />
+        <CheckboxField label="I agree to the terms of use and have read the privacy notice." checked={agreed} onChange={setAgreed} disabled={busy} />
+        <div className="max-w-64"><Button type="submit" variant="dark" loading={busy} loadingLabel="Setting up" disabled={!agreed || f.companyName.trim().length < 2}>Set up my company</Button></div>
+      </form>
+    </section>
   );
 }
 
-/** The administrator's list of companies waiting to be opened. */
+/** The administrator's list of companies that set themselves up and are waiting to be checked. */
 export function AccessRequestsCard({ onDecided }: { onDecided: () => void }) {
   const load = useCallback((t: string) => requestApi.list(t, "pending"), []);
   const [res, reload] = useResource(load);
   const [open, setOpen] = useState<string | null>(null);
-  const [code, setCode] = useState("");
   const [note, setNote] = useState("");
-  const [plan, setPlan] = useState("explore");
+  const [plan, setPlan] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -172,10 +206,10 @@ export function AccessRequestsCard({ onDecided }: { onDecided: () => void }) {
     setBusy(true);
     setError("");
     try {
-      await requestApi.decide(token, r.id, { approve, abbreviation: approve ? code.trim() : undefined, note: note.trim() || undefined, plan: approve ? plan : undefined });
+      await requestApi.decide(token, r.id, { approve, note: note.trim() || undefined, plan: approve && plan ? plan : undefined });
       setOpen(null);
-      setCode("");
       setNote("");
+      setPlan("");
       reload();
       onDecided();
     } catch (err) {
@@ -186,34 +220,34 @@ export function AccessRequestsCard({ onDecided }: { onDecided: () => void }) {
   }
 
   return (
-    <Card title="Companies waiting to be set up" hint="Someone signed up and asked for their company to be opened. Check the licence and registration details, then approve or decline. Approving creates the operator and gives that person the data entry role.">
+    <Card title="Companies to verify" hint="These companies set themselves up and are on the free plan. They can already enter data. Check the licence and registration details, then verify the company to turn on its filing-ready Excel, draft report and sign-off. If you cannot verify it, say why and the person is told.">
       <Loaded resource={res} reload={reload}>
         {(rows) =>
           rows.length === 0 ? (
-            <p className="text-base text-gray-700">Nobody is waiting.</p>
+            <p className="text-base text-gray-700">No company is waiting to be checked.</p>
           ) : (
             <ul className="divide-y divide-gray-200">
               {rows.map((r) => (
                 <li key={r.id} className="space-y-2 py-4 first:pt-0 last:pb-0">
                   <p className="text-base font-semibold text-gray-900">{r.company_name}</p>
-                  <p className="text-sm text-gray-700">{r.full_name ? `${r.full_name}, ` : ""}{r.email}. {JOB_ROLE_LABELS[r.job_role] ?? r.job_role}.</p>
+                  <p className="text-sm text-gray-700">{r.full_name ? `${r.full_name}, ` : ""}{r.email}. {JOB_ROLE_LABELS[r.job_role] ?? r.job_role}. Plan: {PLAN_LABELS[r.plan ?? "explore"]}.</p>
                   <p className="text-sm text-gray-700">{r.licence_number ? `${r.licence_type ?? "Licence"} ${r.licence_number}. ` : "No licence given. "}{r.registration_number ? `Registration ${r.registration_number}.` : "No registration number given."}</p>
                   {open === r.id ? (
                     <div className="max-w-xl space-y-3">
                       {error && <Alert>{error}</Alert>}
-                      <TextField label="Short code for the company" name={`code-${r.id}`} value={code} onChange={(e) => setCode(e.target.value)} />
-                      <SelectField label="Plan to start on" name={`plan-${r.id}`} value={plan} onChange={(e) => setPlan(e.target.value)}>
+                      <SelectField label="Move to a plan (optional)" name={`plan-${r.id}`} optional value={plan} onChange={(e) => setPlan(e.target.value)}>
+                        <option value="">Keep the current plan</option>
                         {Object.entries(PLAN_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                       </SelectField>
-                      <TextField label="Note (needed if you decline)" name={`note-${r.id}`} optional value={note} onChange={(e) => setNote(e.target.value)} />
+                      <TextField label="Note (needed if you cannot verify)" name={`note-${r.id}`} optional value={note} onChange={(e) => setNote(e.target.value)} />
                       <div className="flex flex-wrap gap-3">
-                        <Button type="button" variant="dark" loading={busy} loadingLabel="Saving" disabled={!code.trim()} onClick={() => void decide(r, true)}>Approve and open</Button>
-                        <Button type="button" variant="secondary" disabled={busy || !note.trim()} onClick={() => void decide(r, false)}>Decline</Button>
+                        <Button type="button" variant="dark" loading={busy} loadingLabel="Saving" onClick={() => void decide(r, true)}>Verify company</Button>
+                        <Button type="button" variant="secondary" disabled={busy || !note.trim()} onClick={() => void decide(r, false)}>Cannot verify</Button>
                         <Button type="button" variant="secondary" disabled={busy} onClick={() => setOpen(null)}>Cancel</Button>
                       </div>
                     </div>
                   ) : (
-                    <div className="max-w-48"><Button type="button" variant="secondary" onClick={() => { setOpen(r.id); setError(""); }}>Review request</Button></div>
+                    <div className="max-w-48"><Button type="button" variant="secondary" onClick={() => { setOpen(r.id); setError(""); }}>Review company</Button></div>
                   )}
                 </li>
               ))}

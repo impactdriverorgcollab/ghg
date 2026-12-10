@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType, type ReactNode, type SVGProps } from "react";
 import { Alert, Button } from "@/components/ui/form";
 import {
@@ -116,7 +116,13 @@ function Frame({ children }: { children: ReactNode }) {
 
   const toggle = () => setIsExpanded((v) => !v);
   const pathname = usePathname();
+  const router = useRouter();
   const isAdmin = state.kind === "ready" && state.access.isAdmin;
+  // The first thing a company sees is its setup. Once any part of it is saved, the dashboard is the landing page again.
+  const firstSetup = state.kind === "ready" && !isAdmin && company?.is_owner === true && !company.setup_saved_at;
+  useEffect(() => {
+    if (firstSetup && pathname === "/ghg") router.replace("/ghg/setup");
+  }, [firstSetup, pathname, router]);
   // The administrator has two separate areas. Everything under /ghg/admin is the administrator area; the rest is an operator's workspace.
   const adminMode = isAdmin && pathname.startsWith("/ghg/admin");
   const roles: GhgRole[] =
@@ -169,6 +175,11 @@ function Frame({ children }: { children: ReactNode }) {
             {state.kind === "ready" && isAdmin && !adminMode && company && (
               <p className="mb-6 rounded-lg bg-amber-50 px-4 py-3 text-base text-amber-950">
                 You are in the <span className="font-semibold">operator workspace</span> for {company.name}, which is what its own people see. To invite people or add operators, switch to <Link href="/ghg/admin" className="font-semibold underline underline-offset-2">Administration</Link>.
+              </p>
+            )}
+            {state.kind === "ready" && company && !isAdmin && !company.verified && (
+              <p className="mb-6 rounded-lg bg-blue-50 px-4 py-3 text-base text-blue-950">
+                We are checking your company and licence details. You can explore and enter data meanwhile. The filing-ready Excel, the draft report and sign-off turn on once the check is done.
               </p>
             )}
             {state.kind === "ready" && (state.access.roles.length === 0 ? <NoGhgAccess /> : children)}

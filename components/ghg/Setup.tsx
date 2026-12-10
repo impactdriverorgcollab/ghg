@@ -3,9 +3,11 @@
 import { useCallback, useId, useState, type FormEvent } from "react";
 import { Loaded, useResource } from "@/components/dashboard/resource";
 import { Alert, Button, SelectField, TextField } from "@/components/ui/form";
-import { GhgFailure, PLAN_LABELS, setupApi, type CompanySetup, type FacilityImportReport, type PlanKey } from "@/lib/ghg";
+import { ghg, GhgFailure, PLAN_LABELS, setupApi, type CompanySetup, type FacilityImportReport, type PlanKey } from "@/lib/ghg";
 import { getToken } from "@/lib/session";
+import Link from "next/link";
 import { CompanyGate } from "./CompanyGate";
+import { TeamCard } from "./Team";
 import { useGhg } from "./GhgContext";
 import { Card, FileButton, PageTitle, ReadOnlyNotice } from "./ui";
 
@@ -67,9 +69,11 @@ function Inner({ companyId }: { companyId: string }) {
           </>
         )}
       </Loaded>
-      <div className="mt-2 flex gap-3">
+      <p className="mb-4 rounded-lg bg-blue-50 px-4 py-3 text-base text-blue-950"><span className="font-semibold">What happens next:</span> we check your company and licence details before filing features turn on. You can still explore and enter data while we check.</p>
+      <div className="mt-2 flex flex-wrap items-center gap-3">
         <div className="w-28"><Button variant="secondary" disabled={at === 0} onClick={() => go(STEPS[at - 1].key)}>Back</Button></div>
         <div className="w-28"><Button variant="ghg" disabled={at === STEPS.length - 1} onClick={() => go(STEPS[at + 1].key)}>Continue</Button></div>
+        <Link href="/ghg" className="inline-flex min-h-11 items-center px-2 text-base underline underline-offset-2">Save and finish later</Link>
       </div>
     </div>
   );
@@ -197,6 +201,7 @@ function LicencesStep({ companyId, d, canWrite, onChanged }: StepProps & { onCha
           </ul>
         )}
       </Card>
+      <FacilitiesCard companyId={companyId} d={d} canWrite={canWrite} onChanged={onChanged} />
       <FacilitiesExcel companyId={companyId} canWrite={canWrite} limit={d.plan.facilityLimit} used={d.plan.used.facilities} onSaved={onChanged} />
     </>
   );
@@ -299,10 +304,90 @@ function PlanStep({ companyId, d, canWrite, onChanged }: StepProps & { onChanged
           </section>
         ))}
       </div>
-      <Card title="Your team" hint="The administrator invites your colleagues and gives them a role: data entry, reviewer, approver or read-only. A review needs three different people.">
-        <p className="text-base text-gray-900">See who has access under People and roles.</p>
-      </Card>
+      <TeamCard companyId={companyId} />
+      <p className="text-sm text-gray-700">All paid plans: annual invoice and purchase order accepted. The platform prepares your filing. Your responsible officer reviews and signs it.</p>
     </>
   );
 }
 
+
+const FACILITY_TYPES = ["FPSO", "CPF", "Flowstation", "Wellpad", "Platform"];
+
+/** Your facilities, one row each, with a short form to add more. This sets up the Appendix A and C records. */
+function FacilitiesCard({ companyId, d, canWrite, onChanged }: StepProps & { onChanged: (m: string) => void }) {
+  const load = useCallback((t: string) => ghg.facilities(t, companyId), [companyId]);
+  const [res, reload] = useResource(load);
+  const first = d.licences[0];
+  const [f, setF] = useState({ name: "", facilityType: "FPSO", fieldName: "", concessionReference: first ? `${first.kind} ${first.number}` : "", terrain: "Offshore", latitude: "", longitude: "" });
+  const { busy, error, run } = useAct();
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+  const ready = f.name.trim() && f.fieldName.trim() && f.concessionReference.trim();
+  return (
+    <Card title="Your facilities" hint="One row per facility. You can add more later. This sets up your Appendix A and C records.">
+      <Loaded resource={res} reload={reload} empty={(rows) => (rows.length === 0 ? "No facility added yet." : null)}>
+        {(rows) => (
+          <div className="mb-6 overflow-x-auto">
+            <table className="w-full min-w-xl text-left text-base">
+              <caption className="sr-only">Your facilities</caption>
+              <thead>
+                <tr className="border-b border-gray-200 text-sm text-gray-700">
+                  <th scope="col" className="py-2 pr-4 font-normal">Facility name</th>
+                  <th scope="col" className="py-2 pr-4 font-normal">Type</th>
+                  <th scope="col" className="py-2 pr-4 font-normal">Field</th>
+                  <th scope="col" className="py-2 pr-4 font-normal">Onshore or offshore</th>
+                  <th scope="col" className="py-2 font-normal">Coordinates</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-200">
+                {rows.map((r) => (
+                  <tr key={r.id}>
+                    <td className="py-2 pr-4 text-gray-900">{r.name}</td>
+                    <td className="py-2 pr-4 text-gray-900">{r.facility_type}</td>
+                    <td className="py-2 pr-4 text-gray-900">{r.field_name}</td>
+                    <td className="py-2 pr-4 text-gray-900">{r.terrain}</td>
+                    <td className="py-2 text-gray-900">{r.latitude !== null && r.longitude !== null ? `${r.latitude}, ${r.longitude}` : "Not entered"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Loaded>
+      <form
+        onSubmit={(e: FormEvent) => {
+          e.preventDefault();
+          void run(
+            (t) => ghg.addFacility(t, companyId, { ...f }),
+            () => {
+              setF({ ...f, name: "", latitude: "", longitude: "" });
+              reload();
+              onChanged("Facility added.");
+            }
+          );
+        }}
+        className="grid max-w-3xl grid-cols-1 gap-4 sm:grid-cols-2"
+        noValidate
+      >
+        <TextField label="Facility name" name="facName" value={f.name} disabled={!canWrite} onChange={set("name")} />
+        <SelectField label="Type" name="facType" value={f.facilityType} disabled={!canWrite} onChange={set("facilityType")}>
+          {FACILITY_TYPES.map((x) => <option key={x} value={x}>{x}</option>)}
+        </SelectField>
+        <TextField label="Field name" name="facField" value={f.fieldName} disabled={!canWrite} onChange={set("fieldName")} />
+        <TextField label="Concession, for example OML 123" name="facConcession" value={f.concessionReference} disabled={!canWrite} onChange={set("concessionReference")} />
+        <SelectField label="Onshore or offshore" name="facTerrain" value={f.terrain} disabled={!canWrite} onChange={set("terrain")}>
+          <option value="Offshore">Offshore</option>
+          <option value="Onshore">Onshore</option>
+          <option value="Other">Other</option>
+        </SelectField>
+        <div className="grid grid-cols-2 gap-4">
+          <TextField label="Latitude" name="facLat" inputMode="decimal" optional value={f.latitude} disabled={!canWrite} onChange={set("latitude")} />
+          <TextField label="Longitude" name="facLon" inputMode="decimal" optional value={f.longitude} disabled={!canWrite} onChange={set("longitude")} />
+        </div>
+        <div className="sm:col-span-2 space-y-3">
+          {error && <Alert>{error}</Alert>}
+          <div className="max-w-48"><Button type="submit" variant="ghg" loading={busy} loadingLabel="Adding" disabled={!canWrite || !ready}>Add facility</Button></div>
+        </div>
+      </form>
+    </Card>
+  );
+}

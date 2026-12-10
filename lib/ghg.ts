@@ -69,6 +69,12 @@ export interface Company {
   id: string;
   name: string;
   abbreviation: string;
+  plan: "explore" | "operator" | "enterprise" | "consultant";
+  /** False until the administrator has checked the company and its licence details. Filing features wait for it. */
+  verified: boolean;
+  setup_saved_at: string | null;
+  /** The person who set the company up. They invite their colleagues. */
+  is_owner: boolean;
 }
 export interface Facility {
   id: string;
@@ -377,6 +383,8 @@ export interface EvidenceOverview {
   tagButNoFile: number;
   nothing: number;
   byTag: Record<string, number>;
+  /** Tonnes CO2e by evidence tag. The three-level bar is worked out from this. */
+  tonnesByTag: Record<string, number>;
 }
 export interface ActivityRow {
   id: string;
@@ -679,6 +687,7 @@ export interface AccessRequest {
   decided_at: string | null;
 }
 export interface AccessRequestRow extends AccessRequest {
+  plan: PlanKey | null;
   email: string;
   full_name: string | null;
   licence_type: string | null;
@@ -691,9 +700,9 @@ export const JOB_ROLE_LABELS: Record<string, string> = { compliance_hse: "Compli
 export const requestApi = {
   mine: (t: string) => call<{ request: AccessRequest | null }>(t, "/access-requests/mine"),
   submit: (t: string, body: { companyName: string; jobRole: string; licenceType?: string; licenceNumber?: string; registrationNumber?: string; acceptedTerms: boolean }) =>
-    call<{ id: string }>(t, "/access-requests", { method: "POST", body: JSON.stringify(body) }),
+    call<{ id: string; companyId: string }>(t, "/access-requests", { method: "POST", body: JSON.stringify(body) }),
   list: (t: string, status?: string) => call<AccessRequestRow[]>(t, `/admin/access-requests${qs({ status })}`),
-  decide: (t: string, id: string, body: { approve: boolean; abbreviation?: string; note?: string; plan?: string }) => call<{ status: string }>(t, `/admin/access-requests/${id}/decision`, { method: "POST", body: JSON.stringify(body) }),
+  decide: (t: string, id: string, body: { approve: boolean; note?: string; plan?: string }) => call<{ status: string }>(t, `/admin/access-requests/${id}/decision`, { method: "POST", body: JSON.stringify(body) }),
 };
 
 export type PlanKey = "explore" | "operator" | "enterprise" | "consultant";
@@ -748,4 +757,11 @@ export const setupApi = {
     if (!res.ok) throw new GhgFailure(body?.message ?? "Something went wrong. Try again.", res.status, Array.isArray(body?.issues) ? body!.issues : []);
     return body as FacilityImportReport;
   },
+};
+
+export const teamApi = {
+  invitations: (t: string, c: string) => call<InvitationRow[]>(t, `/companies/${c}/invitations`),
+  invite: (t: string, c: string, body: { email: string; role: GhgRole }) => call<{ granted: boolean; invited: boolean }>(t, `/companies/${c}/invitations`, { method: "POST", body: JSON.stringify(body) }),
+  resend: (t: string, id: string) => call<unknown>(t, `/invitations/${id}/resend`, { method: "POST" }),
+  revoke: (t: string, id: string) => call<unknown>(t, `/invitations/${id}`, { method: "DELETE" }),
 };

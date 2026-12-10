@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useState } from "react";
 import { SelectField } from "@/components/ui/form";
-import { fmt, ghg, GHG_PLATFORM_NAME, type QuarterSummary } from "@/lib/ghg";
+import { fmt, ghg, GHG_PLATFORM_NAME, type EvidenceOverview, type QuarterSummary } from "@/lib/ghg";
 import { CompanyGate } from "./CompanyGate";
 import { useGhg } from "./GhgContext";
 import { Trends } from "./Trends";
@@ -113,6 +113,10 @@ function Body({ d, companyId, year, quarter }: { d: QuarterSummary; companyId: s
         </div>
       </Section>
 
+      <Section title="How reliable are the numbers?" id="reliable-h">
+        <Reliability companyId={companyId} year={year} quarter={quarter} />
+      </Section>
+
       <Section title="Emissions over time" id="trend-h">
         <Trends companyId={companyId} year={year} quarter={quarter} />
       </Section>
@@ -121,5 +125,47 @@ function Body({ d, companyId, year, quarter }: { d: QuarterSummary; companyId: s
         <Link href="/ghg/submission" className="font-semibold underline underline-offset-2">Open the filing</Link> to check, review and approve this quarter, or <Link href="/ghg/sources" className="font-semibold underline underline-offset-2">update the source inventory</Link>.
       </p>
     </div>
+  );
+}
+
+const LEVELS: { label: string; tags: string[]; bar: string }[] = [
+  { label: "Verified by a third party", tags: ["third_party_verified"], bar: "bg-primary-900" },
+  { label: "Metered or surveyed", tags: ["metered", "field_surveyed"], bar: "bg-primary-700" },
+  { label: "Estimated with a factor", tags: ["estimated", "factor_based"], bar: "bg-primary-300" },
+];
+
+/**
+ * The client's three-level bar: what share of the emissions (in tonnes CO2e) rests on each kind of evidence. Satellite-corroborated
+ * figures are not forced into a level, because the documents do not say which level they belong to. Figures with no tag are shown too.
+ */
+function Reliability({ companyId, year, quarter }: { companyId: string; year: number; quarter: number }) {
+  const load = useCallback((t: string) => ghg.evidenceOverview(t, companyId, year, quarter), [companyId, year, quarter]);
+  const [res, reload] = useResource(load);
+  return (
+    <Loaded resource={res} reload={reload}>
+      {(o: EvidenceOverview) => {
+        const at = (tags: string[]) => tags.reduce((a, t) => a + (o.tonnesByTag[t] ?? 0), 0);
+        const total = Object.values(o.tonnesByTag).reduce((a, b) => a + b, 0);
+        if (total <= 0) return <p className="text-base text-gray-700">No emissions are entered for this quarter yet.</p>;
+        const rows = [
+          ...LEVELS.map((l) => ({ label: l.label, t: at(l.tags), bar: l.bar })),
+          { label: "Satellite-corroborated (level to be confirmed)", t: at(["satellite_corroborated"]), bar: "bg-primary-600" },
+          { label: "No evidence tag", t: at(["none"]), bar: "bg-gray-400" },
+        ];
+        const pct = (t: number) => Math.round((t / total) * 100);
+        return (
+          <div className="rounded-lg bg-white p-5">
+            <div className="flex h-4 w-full overflow-hidden rounded-full bg-gray-200" role="img" aria-label={rows.map((r) => `${r.label} ${pct(r.t)} percent`).join(", ")}>
+              {rows.filter((r) => r.t > 0).map((r) => <div key={r.label} className={r.bar} style={{ width: `${(r.t / total) * 100}%` }} />)}
+            </div>
+            <ul className="mt-4 space-y-1 text-base text-gray-900">
+              {rows.filter((r) => r.t > 0 || LEVELS.some((l) => l.label === r.label)).map((r) => (
+                <li key={r.label} className="flex items-center gap-3"><span aria-hidden="true" className={`size-3 shrink-0 rounded-sm ${r.bar}`} />{r.label}: <span className="font-semibold tabular-nums">{pct(r.t)}%</span> <span className="text-gray-700">({fmt(r.t, 0)} tCO2e)</span></li>
+              ))}
+            </ul>
+          </div>
+        );
+      }}
+    </Loaded>
   );
 }

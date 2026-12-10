@@ -1,11 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback } from "react";
 import { Loaded, useResource } from "@/components/dashboard/resource";
 import { ghg, GHG_ROLE_LABELS, type GhgRole } from "@/lib/ghg";
 import { CompanyGate } from "./CompanyGate";
 import { useGhg } from "./GhgContext";
+import { TeamCard } from "./Team";
 import { Card, PageTitle } from "./ui";
 
 const ROLE_HELP: Record<string, string> = {
@@ -21,8 +21,7 @@ export function People() {
 }
 
 function Inner({ companyId }: { companyId: string }) {
-  const { company, state } = useGhg();
-  const isAdmin = state.kind === "ready" && state.access.isAdmin;
+  const { company } = useGhg();
   const load = useCallback((t: string) => ghg.people(t, companyId), [companyId]);
   const [res, reload] = useResource(load);
 
@@ -49,14 +48,8 @@ function Inner({ companyId }: { companyId: string }) {
             <div key={k}><dt className="inline font-semibold">{GHG_ROLE_LABELS[k as GhgRole]}: </dt><dd className="inline">{v}</dd></div>
           ))}
         </dl>
-        <p className="mt-4 text-base text-gray-700">
-          {isAdmin ? (
-            <>To add or remove someone, go to <Link href="/ghg/admin/people" className="font-semibold underline underline-offset-2">Access and invitations</Link>.</>
-          ) : (
-            "To add or remove someone, ask the GHG administrator."
-          )}
-        </p>
       </Card>
+      <TeamCard companyId={companyId} />
     </div>
   );
 }

@@ -17,6 +17,12 @@ const METHOD = { ogi: "Optical gas imaging", drone_aerial: "Drone or aerial surv
 const ACTION = { mitigation_completed: "Mitigation completed", mitigation_underway: "Mitigation underway", scheduled_for_turnaround: "Scheduled for turnaround", no_action_required: "No action required" };
 const RATE = { t_per_hour: "Tonnes per hour", kg_per_hour: "Kilograms per hour" };
 
+/** Whole days from today to the date. Negative means it has passed. */
+const daysLeft = (iso: string) => {
+  const n = Math.round((new Date(`${iso}T00:00:00`).getTime() - new Date(new Date().toDateString()).getTime()) / 86400000);
+  return n > 1 ? `${n} days left` : n === 1 ? "1 day left" : n === 0 ? "today" : `${-n} ${n === -1 ? "day" : "days"} ago`;
+};
+
 const label = (m: Record<string, string>, k: string | null) => (k ? (m[k] ?? k) : "Not entered");
 
 type Form = Record<string, string | boolean>;
@@ -151,7 +157,7 @@ export function MarsSection({ companyId, facilities }: { companyId: string; faci
               <li key={m.id} className="flex flex-wrap items-start justify-between gap-3 py-3 first:pt-0 last:pb-0">
                 <div className="min-w-0 space-y-1">
                   <p className="text-base text-gray-900">{m.notified_on}: {m.summary} at {m.facility_name}{m.reference ? ` (${m.reference})` : ""}</p>
-                  <p className="text-sm text-gray-700">{STATUS[m.status]}. {m.priority_tier ? `${label(TIER, m.priority_tier)}. ` : ""}{m.status === "received" || m.status === "investigating" ? `Public listing date if unanswered: ${m.disclosure_deadline}. ` : ""}</p>
+                  <p className="text-sm text-gray-700">{STATUS[m.status]}. {m.priority_tier ? `${label(TIER, m.priority_tier)}. ` : ""}{m.status === "received" || m.status === "investigating" ? `Public listing date if unanswered: ${m.disclosure_deadline}, ${daysLeft(m.disclosure_deadline)}. ` : ""}</p>
                   <p className="text-sm text-gray-700">Found: {label(VERIFY, m.verification_status)}. Action: {label(ACTION, m.action_status)}. Methane released: {m.methane_released_t === null ? "Not entered" : `${m.methane_released_t} tonnes`}.</p>
                   <p className="text-sm text-gray-700">Answer to IMEO: {m.response ?? "Not provided"}.</p>
                 </div>
