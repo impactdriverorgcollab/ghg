@@ -843,3 +843,91 @@ export const controlApi = {
   importDirectory: (t: string, csv: string) => call<{ added: number }>(t, "/admin/directory/import", { method: "POST", body: JSON.stringify({ csv }) }),
   refreshDirectory: (t: string) => call<{ read: number; added: number; withCompanyName: number }>(t, "/admin/directory/refresh", { method: "POST" }),
 };
+
+// ---------------------------------------------------------------------------------------------- leak detection and repair
+export interface EquipField { key: string; col: string; label: string; type: "text" | "number" | "yesno" | "status"; section: string }
+export interface LdarForms {
+  lists: {
+    surveyType: Record<string, string>;
+    detectionMethod: string[];
+    conditions: string[];
+    facilityStatus: string[];
+    serviceType: string[];
+    repairMethod: string[];
+    repairConfirmation: string[];
+    delayReason: string[];
+    flareStatus: Record<string, string>;
+    leakSize: Record<string, string>;
+    componentTypeSuggestions: string[];
+    processAreaSuggestions: string[];
+    fileKind: Record<string, string>;
+  };
+  equipmentFields: EquipField[];
+}
+export interface LdarSurvey {
+  id: string; facility_id: string; facility_name: string; year: number; survey_start: string; survey_end: string; coverage: string | null; duration_hr: number | null;
+  survey_type: "internal" | "third_party"; provider: string | null; technician: string | null; training_ref: string | null; ambient_temp_c: number | null; pressure_kpa: number | null;
+  wind_speed_ms: number | null; conditions: string | null; max_distance_m: number | null; detection_method: string | null; instrument_make: string | null; instrument_model: string | null;
+  instrument_serial: string | null; daily_verification: boolean | null; calibration_ref: string | null; limitations: string | null; deviation: string | null; leaks: number;
+}
+export interface LdarLeak {
+  id: string; survey_id: string; leak_ref: string; facility_id: string; facility_name: string; facility_type: string; year: number;
+  component_id: string | null; component_type: string | null; process_area: string | null; service_type: string | null; detected_at: string | null; detected_on: string | null;
+  camera_distance_m: number | null; recurring: boolean; previous_leak_ref: string | null; media_ref: string | null; flow_rate: number | null; flow_rate_unit: string | null; immediate_action: string | null;
+  leak_size: string; repaired: boolean; repair_date: string | null; repair_method: string | null; repair_confirmation: string | null; repair_evidence_ref: string | null;
+  resurvey_required: boolean | null; resurvey_date: string | null; resurvey_method: string | null; resurvey_result: string | null; closed: boolean; closure_date: string | null; root_cause: string | null;
+  delayed: boolean; delay_reason: string | null; interim_mitigation: string | null; planned_at_shutdown: boolean | null; next_turnaround: string | null; anticipated_repair: string | null;
+  repair_due: string | null; repair_overdue: boolean; same_day_repair: boolean; days_to_first_repair: number | null; days_to_final_repair: number | null; dor_status: string | null;
+  resurvey_due: string | null; resurvey_late: boolean; resurvey_missing: boolean;
+}
+export interface LdarObservation { id: string; survey_id: string; facility_name: string; survey_start: string; flare_observed: boolean; flare_status: string | null; abnormal_equipment: boolean; description: string | null; corrective_action: string | null }
+export interface LdarAction { id: string; description: string; responsible: string | null; target_date: string | null; status: "open" | "done"; done_on: string | null }
+export interface LdarFile { id: string; survey_id: string | null; leak_id: string | null; kind: string; file_name: string; size_bytes: number; scan_status: "clean" | "unscanned"; note: string | null; uploaded_at: string }
+export interface LdarFinding { rule: string; severity: "warn"; message: string; clause: string; facility?: string }
+export interface LdarOverview {
+  year: number;
+  totals: { facilitiesOperated: number; facilitiesInspected: number; surveys: number; leaks: number; leaksByComponent: Record<string, number>; leaksByFacilityType: Record<string, number>; repaired: number; recurring: number; onDelayedRepairList: number; overdueDor: number; flareNotation: { facility: string; status: string }[] };
+  kpis: { repairCompletionRate: number | null; closureRate: number | null; recurringLeakRate: number | null; sameDayRepairRate: number | null; openDorRate: number | null };
+  findings: LdarFinding[];
+  report: { status: "draft" | "certified"; certified_name?: string; certified_at?: string; fingerprint?: string };
+}
+type Body = Record<string, string | boolean | number | null | undefined>;
+const send = (method: string, body?: Body) => ({ method, ...(body ? { body: JSON.stringify(body) } : {}) });
+export const ldarApi = {
+  forms: (t: string) => call<LdarForms>(t, "/ldar/forms"),
+  overview: (t: string, c: string, y: number) => call<LdarOverview>(t, `/companies/${c}/ldar/${y}/overview`),
+  surveys: (t: string, c: string, y: number) => call<LdarSurvey[]>(t, `/companies/${c}/ldar/${y}/surveys`),
+  saveSurvey: (t: string, body: Body, id?: string) => call<{ id: string }>(t, id ? `/ldar/surveys/${id}` : "/ldar/surveys", send(id ? "PUT" : "POST", body)),
+  removeSurvey: (t: string, id: string) => call<unknown>(t, `/ldar/surveys/${id}`, { method: "DELETE" }),
+  leaks: (t: string, c: string, y: number) => call<LdarLeak[]>(t, `/companies/${c}/ldar/${y}/leaks`),
+  saveLeak: (t: string, surveyId: string, body: Body, id?: string) => call<{ id: string }>(t, id ? `/ldar/surveys/${surveyId}/leaks/${id}` : `/ldar/surveys/${surveyId}/leaks`, send(id ? "PUT" : "POST", body)),
+  removeLeak: (t: string, id: string) => call<unknown>(t, `/ldar/leaks/${id}`, { method: "DELETE" }),
+  observations: (t: string, c: string, y: number) => call<LdarObservation[]>(t, `/companies/${c}/ldar/${y}/observations`),
+  saveObservation: (t: string, surveyId: string, body: Body, id?: string) => call<{ id: string }>(t, id ? `/ldar/surveys/${surveyId}/observations/${id}` : `/ldar/surveys/${surveyId}/observations`, send(id ? "PUT" : "POST", body)),
+  removeObservation: (t: string, id: string) => call<unknown>(t, `/ldar/observations/${id}`, { method: "DELETE" }),
+  equipment: (t: string, f: string, y: number) => call<{ facilityId: string; facilityName: string; year: number; data: Record<string, string | number> }>(t, `/facilities/${f}/ldar/${y}/equipment`),
+  saveEquipment: (t: string, f: string, y: number, body: Body) => call<unknown>(t, `/facilities/${f}/ldar/${y}/equipment`, send("PUT", body)),
+  actions: (t: string, c: string, y: number) => call<LdarAction[]>(t, `/companies/${c}/ldar/${y}/actions`),
+  saveAction: (t: string, c: string, y: number, body: Body, id?: string) => call<{ id: string }>(t, id ? `/companies/${c}/ldar/${y}/actions/${id}` : `/companies/${c}/ldar/${y}/actions`, send(id ? "PUT" : "POST", body)),
+  removeAction: (t: string, c: string, y: number, id: string) => call<unknown>(t, `/companies/${c}/ldar/${y}/actions/${id}`, { method: "DELETE" }),
+  files: (t: string, c: string, y: number) => call<LdarFile[]>(t, `/companies/${c}/ldar/${y}/files`),
+  addFile: async (t: string, owner: { surveyId?: string; leakId?: string; companyId?: string; year?: number }, file: File, kind: string, note: string) => {
+    const form = new FormData();
+    form.append("file", file);
+    form.append("kind", kind);
+    if (note.trim()) form.append("note", note.trim());
+    for (const [k, v] of Object.entries(owner)) if (v !== undefined) form.append(k, String(v));
+    let res: Response;
+    try {
+      res = await fetch(`${API}/ghg/ldar/files`, { method: "POST", headers: { Authorization: `Bearer ${t}`, Accept: "application/json" }, body: form });
+    } catch {
+      throw new GhgFailure("We could not reach the server. Check your connection and try again.", 0);
+    }
+    const body = (await res.json().catch(() => null)) as { message?: string } | null;
+    if (!res.ok) throw new GhgFailure(body?.message ?? "Something went wrong. Try again.", res.status);
+    return body;
+  },
+  removeFile: (t: string, id: string) => call<unknown>(t, `/ldar-files/${id}`, { method: "DELETE" }),
+  certify: (t: string, c: string, y: number, name: string) => call<{ fingerprint: string }>(t, `/companies/${c}/ldar/${y}/certify`, send("POST", { name })),
+  reopen: (t: string, c: string, y: number, reason: string) => call<unknown>(t, `/companies/${c}/ldar/${y}/reopen`, send("POST", { reason })),
+};

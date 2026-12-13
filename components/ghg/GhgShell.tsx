@@ -46,6 +46,14 @@ const GROUPS: { label: string; items: NavItem[]; adminOnly?: boolean }[] = [
     ],
   },
   {
+    label: "Leak detection",
+    items: [
+      { name: "LDAR overview", href: "/ghg/ldar", icon: FlameIcon },
+      { name: "Surveys and leaks", href: "/ghg/ldar/surveys", icon: AlertIcon },
+      { name: "Equipment data", href: "/ghg/ldar/equipment", icon: CubeIcon },
+    ],
+  },
+  {
     label: "Reporting",
     items: [
       { name: "Report text", href: "/ghg/report", icon: DocumentIcon },
