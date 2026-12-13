@@ -229,6 +229,7 @@ function Report({ companyId, year, o, isApprover, onChanged }: { companyId: stri
       <div className="mb-4 flex flex-wrap gap-3">
         <div className="w-64"><FileButton path={`/companies/${companyId}/ldar/${year}/excel`} label="Download NUPRC workbook (Excel)" /></div>
         <div className="w-64"><FileButton path={`/companies/${companyId}/ldar/${year}/report`} label="Download report (PDF)" /></div>
+        <div className="w-64"><FileButton path={`/companies/${companyId}/ldar/${year}/report-word`} label="Download report (Word)" /></div>
       </div>
       {error && <div className="mb-3"><Alert>{error}</Alert></div>}
       {certified ? (

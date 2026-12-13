@@ -229,7 +229,7 @@ function Approval({ companyId, year, plan, isApprover, reload }: { companyId: st
   const approved = plan.status === "approved";
   return (
     <Card title="The plan" hint="The platform prepares the plan. A responsible official approves it, and the operator sends it.">
-      <div className="mb-4 max-w-64"><FileButton path={`/companies/${companyId}/gmp/${year}/report`} label="Download plan (PDF)" /></div>
+      <div className="mb-4 flex flex-wrap gap-3"><div className="w-64"><FileButton path={`/companies/${companyId}/gmp/${year}/report`} label="Download plan (PDF)" /></div><div className="w-64"><FileButton path={`/companies/${companyId}/gmp/${year}/report-word`} label="Download plan (Word)" /></div></div>
       {error && <div className="mb-3"><Alert>{error}</Alert></div>}
       {approved ? (
         isApprover && (
