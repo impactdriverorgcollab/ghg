@@ -513,6 +513,7 @@ export const ghg = {
     return body;
   },
   removeMarsFile: (t: string, id: string) => call<unknown>(t, `/mars-files/${id}`, { method: "DELETE" }),
+  setEvidenceTags: (t: string, c: string, y: number, q: number, body: { tag: string; emissionCategory?: string; emissionSource?: string; overwrite?: boolean }) => call<{ updated: number }>(t, `/companies/${c}/quarters/${y}/${q}/evidence-tags`, { method: "PUT", body: JSON.stringify(body) }),
   evidenceOverview: (t: string, c: string, y: number, q: number) => call<EvidenceOverview>(t, `/companies/${c}/quarters/${y}/${q}/evidence-overview`),
   activity: (t: string, c: string, y: number, q: number) => call<{ sources: ActivitySource[]; rows: ActivityRow[] }>(t, `/companies/${c}/quarters/${y}/${q}/activity`),
   saveActivity: (t: string, body: Record<string, unknown>) => call<unknown>(t, "/activity", { method: "POST", body: JSON.stringify(body) }),
@@ -719,11 +720,22 @@ export interface RegistryReport {
   directory: { name: string; licence: string | null }[];
   notes: string[];
 }
+export interface ManualRegistryCheck {
+  source: string;
+  checkedAt: string;
+  nameShown: string;
+  rcShown: string;
+  status: string | null;
+  note: string | null;
+  nameMatches: boolean;
+  rcMatches: boolean;
+}
 export interface AccessRequestRow extends AccessRequest {
   plan: PlanKey | null;
   tax_id: string | null;
   registry_check: RegistryReport | null;
   registry_checked_at: string | null;
+  registry_manual: ManualRegistryCheck | null;
   email: string;
   full_name: string | null;
   licence_type: string | null;
@@ -838,6 +850,7 @@ export const controlApi = {
   setSubscription: (t: string, c: string, body: { assets: number; pricePerAsset: string; currency: string; startsOn: string }) => call<unknown>(t, `/admin/companies/${c}/subscription`, { method: "PUT", body: JSON.stringify(body) }),
   rules: (t: string) => call<RuleRow[]>(t, "/admin/rules"),
   saveRules: (t: string, modes: Record<string, RuleMode | null>) => call<RuleRow[]>(t, "/admin/rules", { method: "PUT", body: JSON.stringify({ modes }) }),
+  registryManual: (t: string, c: string, body: { nameShown: string; rcShown: string; status?: string; note?: string }) => call<ManualRegistryCheck>(t, `/admin/companies/${c}/registry-manual`, { method: "POST", body: JSON.stringify(body) }),
   registryCheck: (t: string, c: string) => call<RegistryReport>(t, `/admin/companies/${c}/registry-check`, { method: "POST" }),
   directory: (t: string) => call<{ entries: number; withCompanyName: number; lastFetched: string | null; sample: { company_name: string; licence_kind: string | null; licence_number: string | null }[] }>(t, "/admin/directory"),
   importDirectory: (t: string, csv: string) => call<{ added: number }>(t, "/admin/directory/import", { method: "POST", body: JSON.stringify({ csv }) }),

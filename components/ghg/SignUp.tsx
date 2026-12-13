@@ -304,6 +304,58 @@ function RegistryResult({ row, onChecked }: { row: AccessRequestRow; onChecked: 
       {r ? <ul className="list-disc space-y-0.5 pl-5 text-sm text-gray-800">{r.notes.map((n) => <li key={n}>{n}</li>)}</ul> : <p className="text-sm text-gray-700">Not checked yet.</p>}
       {error && <p className="text-sm text-red-900">{error}</p>}
       <div className="max-w-56"><Button type="button" variant="secondary" loading={busy} loadingLabel="Checking" onClick={() => void run()}>{r ? "Check again" : "Check the registers"}</Button></div>
+      <ManualRegistry row={row} onChecked={onChecked} />
+    </div>
+  );
+}
+
+/** The CAC public search cannot be read by a program, so the administrator looks it up there and records what it showed. */
+function ManualRegistry({ row, onChecked }: { row: AccessRequestRow; onChecked: () => void }) {
+  const m = row.registry_manual;
+  const [open, setOpen] = useState(false);
+  const [v, setV] = useState({ nameShown: "", rcShown: "", status: "", note: "" });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function save() {
+    const token = getToken();
+    if (!token || busy || !row.company_id) return;
+    setBusy(true);
+    setError("");
+    try {
+      await controlApi.registryManual(token, row.company_id, v);
+      setOpen(false);
+      onChecked();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Something went wrong. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="mt-3 space-y-2 border-t border-gray-200 pt-3">
+      <p className="text-sm font-semibold text-gray-900">Looked up by hand at the CAC public search</p>
+      {m ? (
+        <p className="text-sm text-gray-800">
+          The register showed {m.nameShown}, RC {m.rcShown}{m.status ? `, status ${m.status}` : ""}. The name {m.nameMatches ? "matches" : "does not match"} and the RC number {m.rcMatches ? "matches" : "does not match"} what the company gave. Recorded {new Date(m.checkedAt).toLocaleDateString("en-GB")}.{m.note ? ` Note: ${m.note}` : ""}
+        </p>
+      ) : (
+        <p className="text-sm text-gray-700">Not done. Look the company up at search.cac.gov.ng, then record what it shows here.</p>
+      )}
+      {open ? (
+        <div className="space-y-3">
+          <TextField label="Company name as the register shows it" name={`man-name-${row.id}`} value={v.nameShown} onChange={(e) => setV({ ...v, nameShown: e.target.value })} />
+          <TextField label="RC number the register shows" name={`man-rc-${row.id}`} value={v.rcShown} onChange={(e) => setV({ ...v, rcShown: e.target.value })} />
+          <TextField label="Status the register shows" name={`man-status-${row.id}`} optional value={v.status} onChange={(e) => setV({ ...v, status: e.target.value })} />
+          <TextField label="Note" name={`man-note-${row.id}`} optional value={v.note} onChange={(e) => setV({ ...v, note: e.target.value })} />
+          {error && <p role="alert" className="text-sm text-red-900">{error}</p>}
+          <div className="flex gap-3">
+            <div className="w-40"><Button type="button" variant="ghg" loading={busy} loadingLabel="Saving" onClick={() => void save()}>Save what it showed</Button></div>
+            <div className="w-32"><Button type="button" variant="secondary" onClick={() => setOpen(false)}>Cancel</Button></div>
+          </div>
+        </div>
+      ) : (
+        <div className="max-w-56"><Button type="button" variant="secondary" onClick={() => setOpen(true)}>{m ? "Record again" : "Record what it showed"}</Button></div>
+      )}
     </div>
   );
 }

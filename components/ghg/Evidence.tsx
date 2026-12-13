@@ -21,10 +21,10 @@ function Inner({ companyId }: { companyId: string }) {
   const [{ year, quarter }, setPeriod] = useState(defaultQuarter);
   const fileId = useId();
   const load = useCallback(async (t: string) => {
-    const [facilities, rows, files] = await Promise.all([ghg.facilities(t, companyId), ghg.records(t, { year, quarter }), ghg.evidence(t, companyId, year, quarter)]);
+    const [facilities, rows, files, form] = await Promise.all([ghg.facilities(t, companyId), ghg.records(t, { year, quarter }), ghg.evidence(t, companyId, year, quarter), ghg.form(t, "appendix-c")]);
     const mine = new Set(facilities.map((f) => f.id));
     const overview = await ghg.evidenceOverview(t, companyId, year, quarter);
-    return { rows: rows.filter((r) => mine.has(r.facility_id)), files, overview };
+    return { rows: rows.filter((r) => mine.has(r.facility_id)), files, overview, tags: form.lists.evidence_tag ?? [] };
   }, [companyId, year, quarter]);
   const [res, reload] = useResource(load);
   const [rowId, setRowId] = useState("");
@@ -35,6 +35,29 @@ function Inner({ companyId }: { companyId: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState("");
+  const [tagPick, setTagPick] = useState("");
+  const [tagTag, setTagTag] = useState("");
+  const [tagBusy, setTagBusy] = useState(false);
+  const [tagMsg, setTagMsg] = useState("");
+  const [tagErr, setTagErr] = useState("");
+
+  async function applyTags(overwrite: boolean) {
+    const token = getToken();
+    if (!token || !tagTag || tagBusy) return;
+    const [emissionCategory, emissionSource] = tagPick ? tagPick.split("|") : [undefined, undefined];
+    setTagBusy(true);
+    setTagErr("");
+    setTagMsg("");
+    try {
+      const r = await ghg.setEvidenceTags(token, companyId, year, quarter, { tag: tagTag, emissionCategory, emissionSource, overwrite });
+      setTagMsg(r.updated === 0 ? "No rows needed a change." : `${r.updated} ${r.updated === 1 ? "row" : "rows"} updated.`);
+      reload();
+    } catch (err) {
+      setTagErr(err instanceof Error ? err.message : "Something went wrong. Try again.");
+    } finally {
+      setTagBusy(false);
+    }
+  }
 
   async function submit(e: FormEvent, firstRow: string) {
     e.preventDefault();
@@ -95,6 +118,28 @@ function Inner({ companyId }: { companyId: string }) {
                 ))}
               </dl>
             </Card>
+            {canWrite && d.rows.length > 0 && (
+              <Card title="Say how the figures were obtained" hint="NUPRC's Excel has no column for this, so rows from an upload start without it. Choose the group of rows and how they were obtained. Rows that already have a choice are kept unless you replace them.">
+                <div className="grid max-w-3xl grid-cols-1 gap-4 sm:grid-cols-2">
+                  <SelectField label="Which rows" name="tagGroup" value={tagPick} onChange={(e) => setTagPick(e.target.value)}>
+                    <option value="">All rows in this quarter</option>
+                    {[...new Set(d.rows.map((r) => `${r.emission_category}|${r.emission_source}`))].sort().map((k) => <option key={k} value={k}>{k.replace("|", " / ")} ({d.rows.filter((r) => `${r.emission_category}|${r.emission_source}` === k && !r.evidence_tag).length} without a choice)</option>)}
+                  </SelectField>
+                  <SelectField label="How they were obtained" name="tagTag" value={tagTag} onChange={(e) => setTagTag(e.target.value)}>
+                    <option value="">Choose one</option>
+                    {d.tags.map((o) => <option key={o.value} value={o.value}>{o.label ?? o.value}</option>)}
+                  </SelectField>
+                  <div className="sm:col-span-2 space-y-3">
+                    {tagErr && <Alert>{tagErr}</Alert>}
+                    {tagMsg && <Alert tone="success">{tagMsg}</Alert>}
+                    <div className="flex flex-wrap gap-3">
+                      <div className="w-56"><Button variant="ghg" loading={tagBusy} loadingLabel="Saving" disabled={!tagTag} onClick={() => void applyTags(false)}>Apply to rows without a choice</Button></div>
+                      <div className="w-56"><Button variant="secondary" disabled={!tagTag || tagBusy} onClick={() => void applyTags(true)}>Replace for all these rows</Button></div>
+                    </div>
+                  </div>
+                </div>
+              </Card>
+            )}
             {canWrite && (
               <Card title="Attach a file">
                 {d.rows.length === 0 ? (
