@@ -4,8 +4,8 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useState, type FormEvent, type ReactNode } from "react";
 import { Loaded, useResource } from "@/components/dashboard/resource";
-import { Alert, Button, SelectField, TextField } from "@/components/ui/form";
-import { adminApi, ghg, GHG_ROLE_LABELS, PLAN_LABELS, setupApi, STATUS_LABELS, type AdminCompany, type GhgRole, type PlanKey } from "@/lib/ghg";
+import { Alert, Button, SelectField, TextAreaField, TextField } from "@/components/ui/form";
+import { adminApi, controlApi, ghg, GHG_ROLE_LABELS, PLAN_LABELS, setupApi, STATUS_LABELS, type AdminCompany, type GhgRole, type GhgSettings, type PlanKey, type RuleMode, type RuleRow } from "@/lib/ghg";
 import { getToken } from "@/lib/session";
 import { useGhg } from "./GhgContext";
 import { actionLabel, detailText } from "./labels";
@@ -117,6 +117,14 @@ function OverviewInner() {
               <SettingsCard />
             </Section>
 
+            <Section title="How strict each check is" id="modes-h">
+              <RulesCard />
+            </Section>
+
+            <Section title="Upstream operators list" id="directory-h">
+              <DirectoryCard />
+            </Section>
+
             <Section title="How this product is set up" id="setup-h">
               <ul className="divide-y divide-gray-200 overflow-hidden rounded-lg bg-white">
                 <Setup ok={d.system.emailConfigured} title="Email" good="Emails are sent to people when something needs them." bad="No mail server is set up. Invitations and notifications are recorded in the email log but not sent." />
@@ -153,14 +161,16 @@ function SettingsCard() {
   );
 }
 
-function SettingsForm({ initial }: { initial: { consistencyThresholdPct: number | null; evidencePolicy: string; nextSubmissionDate: string | null } }) {
+function SettingsForm({ initial }: { initial: GhgSettings }) {
   const [pct, setPct] = useState(initial.consistencyThresholdPct === null ? "" : String(initial.consistencyThresholdPct));
   const [policy, setPolicy] = useState(initial.evidencePolicy);
   const [nextDate, setNextDate] = useState(initial.nextSubmissionDate ?? "");
+  const [price, setPrice] = useState(initial.defaultPricePerAsset === null ? "" : String(initial.defaultPricePerAsset));
+  const [currency, setCurrency] = useState<string>(initial.priceCurrency);
   const { busy, error, notice, run } = useAct();
   function save(e: FormEvent) {
     e.preventDefault();
-    void run("settings", (t) => adminApi.saveSettings(t, { consistencyThresholdPct: pct, evidencePolicy: policy, nextSubmissionDate: nextDate }), "Saved. Quarters are checked against these from now on.");
+    void run("settings", (t) => adminApi.saveSettings(t, { consistencyThresholdPct: pct, evidencePolicy: policy, nextSubmissionDate: nextDate, defaultPricePerAsset: price, priceCurrency: currency }), "Saved. Quarters are checked against these from now on.");
   }
   return (
     <form onSubmit={save} className="space-y-4 rounded-lg bg-white p-5 sm:p-6" noValidate>
@@ -168,10 +178,15 @@ function SettingsForm({ initial }: { initial: { consistencyThresholdPct: number 
       <Messages error={error} notice={notice} />
       <div className="grid max-w-2xl grid-cols-1 gap-4 sm:grid-cols-2">
         <TextField label="Flag a facility whose monthly total moves by more than (%)" name="threshold" optional inputMode="decimal" hint="Leave empty and the check is not run." value={pct} onChange={(e) => setPct(e.target.value)} />
-        <SelectField label="A monthly figure with no evidence file" name="evidencePolicy" value={policy} onChange={(e) => setPolicy(e.target.value)}>
+        <SelectField label="A monthly figure with no evidence file" name="evidencePolicy" value={policy} onChange={(e) => setPolicy(e.target.value as GhgSettings["evidencePolicy"])}>
           <option value="off">Is not checked</option>
           <option value="warn">Gets a warning</option>
           <option value="block">Stops approval (an approver can waive with a reason)</option>
+        </SelectField>
+        <TextField label="Default price per asset, per year" name="defaultPrice" optional inputMode="decimal" hint="The starting price when you subscribe a company. You can change it for each company." value={price} onChange={(e) => setPrice(e.target.value)} />
+        <SelectField label="Price currency" name="priceCurrency" value={currency} onChange={(e) => setCurrency(e.target.value)}>
+          <option value="USD">US dollars</option>
+          <option value="NGN">Naira</option>
         </SelectField>
         <TextField label="Date of the next quarterly submission" name="nextSubmission" type="date" optional hint="Confirm the date with NUPRC first. Leave empty and the dashboard says it is not set." value={nextDate} onChange={(e) => setNextDate(e.target.value)} />
       </div>
@@ -194,6 +209,9 @@ function OperatorsInner() {
   const { reload: reloadAccess } = useGhg();
   const load = useCallback((t: string) => adminApi.companies(t), []);
   const [res, reload] = useResource(load);
+  const loadSettings = useCallback((t: string) => adminApi.settings(t), []);
+  const [settingsRes] = useResource(loadSettings);
+  const defaults = settingsRes.kind === "ok" ? { price: settingsRes.data.defaultPricePerAsset, currency: settingsRes.data.priceCurrency } : { price: null, currency: "USD" as const };
   const [name, setName] = useState("");
   const [abbr, setAbbr] = useState("");
   const [firstEmail, setFirstEmail] = useState("");
@@ -260,7 +278,7 @@ function OperatorsInner() {
                 {rows.map((c) => (
                   <tr key={c.id}>
                     <td className="px-5 py-3 text-gray-900">{c.name} <span className="text-gray-600">({c.abbreviation})</span></td>
-                    <td className="px-5 py-3"><PlanCell company={c} onSaved={reload} /></td>
+                    <td className="px-5 py-3"><PlanCell company={c} onSaved={reload} defaults={defaults} /></td>
                     <td className="px-5 py-3 text-right tabular-nums text-gray-900">{c.facilities}</td>
                     <td className="px-5 py-3 text-right tabular-nums text-gray-900">{c.people}</td>
                     <td className="px-5 py-3 text-right tabular-nums text-gray-900">{c.waiting}</td>
@@ -496,20 +514,105 @@ function AuditInner() {
 }
 
 /** The plan a company is on. The administrator sets it after the commercial terms are agreed. Extra facilities are bought one by one. */
-function PlanCell({ company, onSaved }: { company: AdminCompany; onSaved: () => void }) {
+function PlanCell({ company, onSaved, defaults }: { company: AdminCompany; onSaved: () => void; defaults: { price: number | null; currency: "NGN" | "USD" } }) {
   const [plan, setPlan] = useState<PlanKey>(company.plan);
-  const [extra, setExtra] = useState(String(company.extra_facilities));
   const { busy, error, run } = useAct();
-  const changed = plan !== company.plan || Number(extra) !== company.extra_facilities;
+  const changed = plan !== company.plan;
   return (
-    <div className="min-w-44 space-y-2">
+    <div className="min-w-56 space-y-2">
       <SelectField label={`Plan for ${company.name}`} name={`plan-${company.id}`} value={plan} onChange={(e) => setPlan(e.target.value as PlanKey)}>
         {Object.entries(PLAN_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
       </SelectField>
-      {plan === "operator" && <TextField label="Extra facilities" name={`extra-${company.id}`} inputMode="numeric" value={extra} onChange={(e) => setExtra(e.target.value)} />}
       {company.requested_plan && company.requested_plan !== company.plan && <p className="text-sm text-gray-700">Asked for {PLAN_LABELS[company.requested_plan]}.</p>}
       {error && <p className="text-sm text-red-900">{error}</p>}
-      {changed && <div className="max-w-28"><Button variant="secondary" loading={busy === "plan"} loadingLabel="Saving" onClick={() => void run("plan", (t) => setupApi.setPlan(t, company.id, { plan, extraFacilities: Number(extra) || 0 }), "Plan saved.", onSaved)}>Save plan</Button></div>}
+      {changed && <div className="max-w-28"><Button variant="secondary" loading={busy === "plan"} loadingLabel="Saving" onClick={() => void run("plan", (t) => setupApi.setPlan(t, company.id, { plan, extraFacilities: company.extra_facilities }), "Plan saved.", onSaved)}>Save plan</Button></div>}
+      {company.plan === "operator" && <SubscriptionForm company={company} onSaved={onSaved} defaults={defaults} />}
     </div>
+  );
+}
+
+/** The annual subscription, priced per asset. The administrator sets the number of assets and the price, and the term runs one year. */
+function SubscriptionForm({ company, onSaved, defaults }: { company: AdminCompany; onSaved: () => void; defaults: { price: number | null; currency: "NGN" | "USD" } }) {
+  const sub = company.subscription;
+  const [assets, setAssets] = useState(sub ? String(sub.assets) : "");
+  const [price, setPrice] = useState(sub ? String(sub.price_per_asset) : defaults.price === null ? "" : String(defaults.price));
+  const [currency, setCurrency] = useState<string>(sub ? sub.currency : defaults.currency);
+  const [start, setStart] = useState(new Date().toISOString().slice(0, 10));
+  const { busy, error, run } = useAct();
+  const total = Number(assets) > 0 && Number(price.replace(/,/g, "")) >= 0 ? Number(assets) * Number(price.replace(/,/g, "")) : null;
+  return (
+    <div className="space-y-2 rounded-lg bg-canvas p-3">
+      <p className="text-sm font-semibold text-gray-900">Annual subscription</p>
+      {sub ? <p className="text-sm text-gray-700">{sub.assets} {sub.assets === 1 ? "asset" : "assets"}, {sub.price_per_asset.toLocaleString("en-GB")} {sub.currency} each, to {sub.ends_on} ({sub.days_left >= 0 ? `${sub.days_left} days left` : "ended"}).</p> : <p className="text-sm text-gray-700">None yet. Until there is one, the plan allows 3 assets.</p>}
+      <TextField label="Number of assets" name={`assets-${company.id}`} inputMode="numeric" value={assets} onChange={(e) => setAssets(e.target.value)} />
+      <TextField label="Price per asset, per year" name={`price-${company.id}`} inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} />
+      <SelectField label="Currency" name={`cur-${company.id}`} value={currency} onChange={(e) => setCurrency(e.target.value)}>
+        <option value="USD">US dollars</option>
+        <option value="NGN">Naira</option>
+      </SelectField>
+      <TextField label="Starts on" name={`start-${company.id}`} type="date" value={start} onChange={(e) => setStart(e.target.value)} />
+      {total !== null && <p className="text-sm text-gray-900">Annual total: {total.toLocaleString("en-GB")} {currency}</p>}
+      {error && <p className="text-sm text-red-900">{error}</p>}
+      <div className="max-w-44"><Button variant="secondary" loading={busy === "sub"} loadingLabel="Saving" disabled={!assets || !price} onClick={() => void run("sub", (t) => controlApi.setSubscription(t, company.id, { assets: Number(assets), pricePerAsset: price, currency, startsOn: start }), "Subscription saved.", onSaved)}>Save subscription</Button></div>
+    </div>
+  );
+}
+
+const MODE_LABEL: Record<string, string> = { "": "Keep the template's own setting", warn: "Warning only", block: "Rejection (stops approval)", accept: "Accepted (not enforced)" };
+
+/** For now approvals are lenient. Each check can be a warning, a rejection or accepted, and one button makes every check a warning. */
+function RulesCard() {
+  const load = useCallback((t: string) => controlApi.rules(t), []);
+  const [res, reload] = useResource(load);
+  const [pending, setPending] = useState<Record<string, string>>({});
+  const { busy, error, notice, run } = useAct();
+  return (
+    <Loaded resource={res} reload={reload}>
+      {(rows: RuleRow[]) => (
+        <div className="space-y-4 rounded-lg bg-white p-5 sm:p-6">
+          <p className="text-base text-gray-700">Each check can be a warning, which never stops an approval; a rejection, which stops approval until an approver waives it with a reason; or accepted, which means it is not enforced. With nothing chosen, a check keeps the setting the NUPRC template gives it. Every change is recorded.</p>
+          <Messages error={error} notice={notice} />
+          <div className="max-w-md"><Button variant="secondary" loading={busy === "lenient"} loadingLabel="Saving" onClick={() => void run("lenient", (t) => controlApi.saveRules(t, Object.fromEntries(rows.map((r) => [r.code, "warn" as RuleMode]))), "Every check is now a warning.", () => { setPending({}); reload(); })}>Make every check a warning</Button></div>
+          <ul className="divide-y divide-gray-200">
+            {rows.map((r) => {
+              const value = pending[r.code] ?? r.mode ?? "";
+              return (
+                <li key={r.code} className="grid grid-cols-1 gap-2 py-3 sm:grid-cols-2 sm:items-end">
+                  <div><p className="text-base font-semibold text-gray-900">{r.title}</p><p className="text-sm text-gray-700">Template setting: {r.template_severity === "block" ? "rejection" : "warning"}</p></div>
+                  <SelectField label={`Setting for ${r.title}`} name={`mode-${r.code}`} value={value} onChange={(e) => setPending({ ...pending, [r.code]: e.target.value })}>
+                    {Object.entries(MODE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                  </SelectField>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="max-w-48"><Button variant="ghg" loading={busy === "rules"} loadingLabel="Saving" disabled={Object.keys(pending).length === 0} onClick={() => void run("rules", (t) => controlApi.saveRules(t, Object.fromEntries(Object.entries(pending).map(([c, m]) => [c, m === "" ? null : (m as RuleMode)]))), "Saved. Quarters are checked this way from now on.", () => { setPending({}); reload(); })}>Save the settings</Button></div>
+        </div>
+      )}
+    </Loaded>
+  );
+}
+
+/** The reference list of upstream licence holders, read from NUPRC's public licence page, used to cross-check company names. */
+function DirectoryCard() {
+  const load = useCallback((t: string) => controlApi.directory(t), []);
+  const [res, reload] = useResource(load);
+  const [csv, setCsv] = useState("");
+  const { busy, error, notice, run } = useAct();
+  return (
+    <Loaded resource={res} reload={reload}>
+      {(d) => (
+        <div className="space-y-3 rounded-lg bg-white p-5 sm:p-6">
+          <p className="text-base text-gray-700">A company that signs up is compared with this list, and with the company register when a registry provider is set up. The list is read from NUPRC&apos;s public licence page only, and it is partial: most oil mining leases are not on that page.</p>
+          <p className="text-base text-gray-900">{d.entries} entries, {d.withCompanyName} with a company name. {d.lastFetched ? `Last read ${new Date(d.lastFetched).toLocaleString("en-GB")}.` : "Not read yet."}</p>
+          {d.sample.length > 0 && <p className="text-sm text-gray-700">For example: {d.sample.map((s) => `${s.company_name}${s.licence_kind ? ` (${s.licence_kind} ${s.licence_number})` : ""}`).join("; ")}.</p>}
+          <Messages error={error} notice={notice} />
+          <div className="max-w-64"><Button variant="secondary" loading={busy === "dir"} loadingLabel="Reading" onClick={() => void run("dir", (t) => controlApi.refreshDirectory(t), "The list was refreshed from NUPRC.", reload)}>Refresh from NUPRC</Button></div>
+          <p className="text-sm text-gray-700">NUPRC&apos;s page only shows part of its list to an automatic reader. To add more, paste lines here, one per company: company name, licence kind (OML, OPL, PPL, PML or PEL), licence number.</p>
+          <TextAreaField label="Licence holders to add" name="directoryCsv" rows={4} optional value={csv} onChange={(e) => setCsv(e.target.value)} />
+          <div className="max-w-64"><Button variant="secondary" loading={busy === "csv"} loadingLabel="Adding" disabled={!csv.trim()} onClick={() => void run("csv", (t) => controlApi.importDirectory(t, csv), "Added.", () => { setCsv(""); reload(); })}>Add these licence holders</Button></div>
+        </div>
+      )}
+    </Loaded>
   );
 }

@@ -5,7 +5,7 @@ import { useCallback, useState, type FormEvent } from "react";
 import { Loaded, useResource } from "@/components/dashboard/resource";
 import { Alert, Button, CheckboxField, PasswordField, SelectField, TextField } from "@/components/ui/form";
 import { ApiFailure, register } from "@/lib/api";
-import { GHG_PLATFORM_NAME, JOB_ROLE_LABELS, PLAN_LABELS, requestApi, type AccessRequestRow } from "@/lib/ghg";
+import { controlApi, GHG_PLATFORM_NAME, JOB_ROLE_LABELS, PLAN_LABELS, requestApi, type AccessRequestRow } from "@/lib/ghg";
 import { getToken } from "@/lib/session";
 import { Card } from "./ui";
 
@@ -153,7 +153,7 @@ function remembered() {
  * the free plan, so they can explore and enter data straight away. Filing features turn on after the administrator checks the company.
  */
 export function RequestCompany({ client = false }: { client?: boolean }) {
-  const [f, setF] = useState(() => ({ ...remembered(), licenceType: "OML", licenceNumber: "", registrationNumber: "" }));
+  const [f, setF] = useState(() => ({ ...remembered(), licenceType: "OML", licenceNumber: "", registrationNumber: "", taxId: "" }));
   const [agreed, setAgreed] = useState(() => remembered().terms);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -166,7 +166,7 @@ export function RequestCompany({ client = false }: { client?: boolean }) {
     setBusy(true);
     setError("");
     try {
-      const made = await requestApi.submit(token, { companyName: f.companyName, jobRole: f.jobRole, licenceType: f.licenceNumber.trim() ? f.licenceType : undefined, licenceNumber: f.licenceNumber, registrationNumber: f.registrationNumber, acceptedTerms: agreed });
+      const made = await requestApi.submit(token, { companyName: f.companyName, jobRole: f.jobRole, licenceType: f.licenceNumber.trim() ? f.licenceType : undefined, licenceNumber: f.licenceNumber, registrationNumber: f.registrationNumber, taxId: f.taxId, acceptedTerms: agreed });
       try {
         window.localStorage.setItem("ghg.company", made.companyId);
       } catch {
@@ -200,9 +200,10 @@ export function RequestCompany({ client = false }: { client?: boolean }) {
           </SelectField>
           <TextField label="Licence number" name="licenceNumber" optional value={f.licenceNumber} onChange={set("licenceNumber")} />
         </div>
-        <TextField label="Company registration number" name="registrationNumber" optional value={f.registrationNumber} onChange={set("registrationNumber")} />
+        <TextField label="Company registration number (RC)" name="registrationNumber" hint="Compulsory. As on your CAC certificate." value={f.registrationNumber} onChange={set("registrationNumber")} />
+        <TextField label="Tax Identification Number (TIN)" name="taxId" hint="Compulsory. As issued by the tax authority." value={f.taxId} onChange={set("taxId")} />
         <CheckboxField label={<TermsLabel />} checked={agreed} onChange={setAgreed} disabled={busy} />
-        <div className="max-w-64"><Button type="submit" variant="dark" loading={busy} loadingLabel="Setting up" disabled={!agreed || f.companyName.trim().length < 2}>{client ? "Add client company" : "Set up my company"}</Button></div>
+        <div className="max-w-64"><Button type="submit" variant="dark" loading={busy} loadingLabel="Setting up" disabled={!agreed || f.companyName.trim().length < 2 || !f.registrationNumber.trim() || !f.taxId.trim()}>{client ? "Add client company" : "Set up my company"}</Button></div>
       </form>
     </section>
   );
@@ -249,7 +250,8 @@ export function AccessRequestsCard({ onDecided }: { onDecided: () => void }) {
                 <li key={r.id} className="space-y-2 py-4 first:pt-0 last:pb-0">
                   <p className="text-base font-semibold text-gray-900">{r.company_name}</p>
                   <p className="text-sm text-gray-700">{r.full_name ? `${r.full_name}, ` : ""}{r.email}. {JOB_ROLE_LABELS[r.job_role] ?? r.job_role}. Plan: {PLAN_LABELS[r.plan ?? "explore"]}.</p>
-                  <p className="text-sm text-gray-700">{r.licence_number ? `${r.licence_type ?? "Licence"} ${r.licence_number}. ` : "No licence given. "}{r.registration_number ? `Registration ${r.registration_number}.` : "No registration number given."}</p>
+                  <p className="text-sm text-gray-700">{r.licence_number ? `${r.licence_type ?? "Licence"} ${r.licence_number}. ` : "No licence given. "}{r.registration_number ? `Registration ${r.registration_number}. ` : "No registration number given. "}{r.tax_id ? `TIN ${r.tax_id}.` : "No TIN given."}</p>
+                  <RegistryResult row={r} onChecked={reload} />
                   {open === r.id ? (
                     <div className="max-w-xl space-y-3">
                       {error && <Alert>{error}</Alert>}
@@ -274,5 +276,34 @@ export function AccessRequestsCard({ onDecided }: { onDecided: () => void }) {
         }
       </Loaded>
     </Card>
+  );
+}
+
+/** What the registers said about this company, with a button to ask again. It informs the administrator. A person still verifies. */
+function RegistryResult({ row, onChecked }: { row: AccessRequestRow; onChecked: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function run() {
+    const token = getToken();
+    if (!token || busy || !row.company_id) return;
+    setBusy(true);
+    setError("");
+    try {
+      await controlApi.registryCheck(token, row.company_id);
+      onChecked();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Something went wrong. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  const r = row.registry_check;
+  return (
+    <div className="space-y-1 rounded-lg bg-canvas px-4 py-3">
+      <p className="text-sm font-semibold text-gray-900">Registry check</p>
+      {r ? <ul className="list-disc space-y-0.5 pl-5 text-sm text-gray-800">{r.notes.map((n) => <li key={n}>{n}</li>)}</ul> : <p className="text-sm text-gray-700">Not checked yet.</p>}
+      {error && <p className="text-sm text-red-900">{error}</p>}
+      <div className="max-w-56"><Button type="button" variant="secondary" loading={busy} loadingLabel="Checking" onClick={() => void run()}>{r ? "Check again" : "Check the registers"}</Button></div>
+    </div>
   );
 }

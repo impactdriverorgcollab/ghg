@@ -435,6 +435,8 @@ export interface GhgSettings {
   consistencyThresholdPct: number | null;
   evidencePolicy: "off" | "warn" | "block";
   nextSubmissionDate: string | null;
+  defaultPricePerAsset: number | null;
+  priceCurrency: "NGN" | "USD";
 }
 export interface ImportRowResult {
   row: number;
@@ -626,6 +628,10 @@ export interface AdminCompany {
   plan: PlanKey;
   requested_plan: PlanKey | null;
   extra_facilities: number;
+  tax_id: string | null;
+  registration_number: string | null;
+  verified: boolean;
+  subscription: Subscription | null;
 }
 export interface AdminPerson {
   id: string;
@@ -681,7 +687,7 @@ export const adminApi = {
   resendEmail: (t: string, id: string) => call<unknown>(t, `/admin/emails/${id}/resend`, { method: "POST" }),
   audit: (t: string, companyId?: string) => call<AuditRow[]>(t, `/admin/audit${qs({ companyId })}`),
   settings: (t: string) => call<GhgSettings>(t, "/admin/settings"),
-  saveSettings: (t: string, body: { consistencyThresholdPct: string; evidencePolicy: string; nextSubmissionDate: string }) => call<GhgSettings>(t, "/admin/settings", { method: "PUT", body: JSON.stringify(body) }),
+  saveSettings: (t: string, body: { consistencyThresholdPct: string; evidencePolicy: string; nextSubmissionDate: string; defaultPricePerAsset: string; priceCurrency: string }) => call<GhgSettings>(t, "/admin/settings", { method: "PUT", body: JSON.stringify(body) }),
   accept: (t: string, token: string) => call<{ role: GhgRole; companyName: string | null }>(t, "/invitations/accept", { method: "POST", body: JSON.stringify({ token }) }),
   /** Public: what an invitation link is for. No sign-in needed. */
   lookup: async (token: string): Promise<InvitationLookup> => {
@@ -706,8 +712,18 @@ export interface AccessRequest {
   created_at: string;
   decided_at: string | null;
 }
+export interface RegistryReport {
+  checkedAt: string;
+  cac: { available: boolean; found?: boolean; name?: string; status?: string; rcNumber?: string; nameMatches?: boolean; error?: string };
+  tin: { available: boolean; found?: boolean; taxId?: string; matches?: boolean; error?: string };
+  directory: { name: string; licence: string | null }[];
+  notes: string[];
+}
 export interface AccessRequestRow extends AccessRequest {
   plan: PlanKey | null;
+  tax_id: string | null;
+  registry_check: RegistryReport | null;
+  registry_checked_at: string | null;
   email: string;
   full_name: string | null;
   licence_type: string | null;
@@ -719,7 +735,7 @@ export const JOB_ROLE_LABELS: Record<string, string> = { compliance_hse: "Compli
 
 export const requestApi = {
   mine: (t: string) => call<{ request: AccessRequest | null }>(t, "/access-requests/mine"),
-  submit: (t: string, body: { companyName: string; jobRole: string; licenceType?: string; licenceNumber?: string; registrationNumber?: string; acceptedTerms: boolean }) =>
+  submit: (t: string, body: { companyName: string; jobRole: string; licenceType?: string; licenceNumber?: string; registrationNumber: string; taxId: string; acceptedTerms: boolean }) =>
     call<{ id: string; companyId: string }>(t, "/access-requests", { method: "POST", body: JSON.stringify(body) }),
   list: (t: string, status?: string) => call<AccessRequestRow[]>(t, `/admin/access-requests${qs({ status })}`),
   decide: (t: string, id: string, body: { approve: boolean; note?: string; plan?: string }) => call<{ status: string }>(t, `/admin/access-requests/${id}/decision`, { method: "POST", body: JSON.stringify(body) }),
@@ -734,6 +750,8 @@ export interface CompanySetup {
     abbreviation: string;
     company_type: string | null;
     registration_number: string | null;
+    tax_id: string | null;
+    registry_checked_at: string | null;
     reporting_boundary: string | null;
     current_method: string | null;
     reports_today: string | null;
@@ -746,6 +764,7 @@ export interface CompanySetup {
     setup_saved_at: string | null;
   };
   licences: { id: string; kind: string; number: string; interest: string }[];
+  subscription: Subscription | null;
   plan: { key: PlanKey; label: string; facilityLimit: number | null; userLimit: number | null; features: string[]; used: { facilities: number; users: number } };
 }
 export interface FacilityImportReport {
@@ -796,3 +815,31 @@ export interface Breakdown {
   byCategory: { name: string; total: number; incomplete: number }[];
   bySource: { name: string; total: number; incomplete: number }[];
 }
+
+export interface Subscription {
+  id: string;
+  assets: number;
+  price_per_asset: number;
+  currency: "NGN" | "USD";
+  starts_on: string;
+  ends_on: string;
+  annual_total: number;
+  days_left: number;
+}
+export type RuleMode = "block" | "warn" | "accept";
+export interface RuleRow {
+  code: string;
+  title: string;
+  source_clause: string;
+  template_severity: "block" | "warn";
+  mode: RuleMode | null;
+}
+export const controlApi = {
+  setSubscription: (t: string, c: string, body: { assets: number; pricePerAsset: string; currency: string; startsOn: string }) => call<unknown>(t, `/admin/companies/${c}/subscription`, { method: "PUT", body: JSON.stringify(body) }),
+  rules: (t: string) => call<RuleRow[]>(t, "/admin/rules"),
+  saveRules: (t: string, modes: Record<string, RuleMode | null>) => call<RuleRow[]>(t, "/admin/rules", { method: "PUT", body: JSON.stringify({ modes }) }),
+  registryCheck: (t: string, c: string) => call<RegistryReport>(t, `/admin/companies/${c}/registry-check`, { method: "POST" }),
+  directory: (t: string) => call<{ entries: number; withCompanyName: number; lastFetched: string | null; sample: { company_name: string; licence_kind: string | null; licence_number: string | null }[] }>(t, "/admin/directory"),
+  importDirectory: (t: string, csv: string) => call<{ added: number }>(t, "/admin/directory/import", { method: "POST", body: JSON.stringify({ csv }) }),
+  refreshDirectory: (t: string) => call<{ read: number; added: number; withCompanyName: number }>(t, "/admin/directory/refresh", { method: "POST" }),
+};

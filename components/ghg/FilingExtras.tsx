@@ -22,7 +22,7 @@ export function BasisCard({ companyId, year, quarter, editable, canWrite, curren
   // NUPRC Guide 0024-2022 (Appendix D) converts methane with the AR6 20-year value, so that is preselected until a person declares otherwise.
   const unset = !current.report && !current.horizon;
   const [report, setReport] = useState(current.report ?? "AR6");
-  const [horizon, setHorizon] = useState(current.horizon ? String(current.horizon) : current.report ? "" : "20");
+  const [horizon, setHorizon] = useState(current.horizon ? String(current.horizon) : current.report ? "" : "100");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
@@ -61,7 +61,7 @@ export function BasisCard({ companyId, year, quarter, editable, canWrite, curren
         {editable && canWrite && (
           <div className="sm:col-span-2 space-y-3">
             {error && <Alert>{error}</Alert>}
-            {unset && !saved && <p className="text-sm text-gray-700">AR6 with a 20 year horizon is filled in because the 2022 NUPRC methane guideline uses it. It counts only once you save it. Change it if your figures used another basis.</p>}
+            {unset && !saved && <p className="text-sm text-gray-700">AR6 with a 100 year horizon is filled in. It is the usual basis for regulatory and corporate reporting, alongside OGMP 2.0. NUPRC&apos;s own Excel header shows AR5 100 year values and its 2022 guideline uses an AR6 20 year value for one formula, so choose the basis your figures really used. It counts only once you save it.</p>}
             {saved && <Alert tone="success">Saved.</Alert>}
             <div className="max-w-48"><Button type="submit" variant="secondary" loading={busy} loadingLabel="Saving">Save basis</Button></div>
           </div>

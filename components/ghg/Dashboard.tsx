@@ -138,13 +138,14 @@ function Body({ d, companyId, year, quarter }: { d: QuarterSummary; companyId: s
 
 const LEVELS: { label: string; tags: string[]; bar: string }[] = [
   { label: "Verified by a third party", tags: ["third_party_verified"], bar: "bg-primary-900" },
-  { label: "Metered or surveyed", tags: ["metered", "field_surveyed"], bar: "bg-primary-700" },
+  { label: "Metered or surveyed", tags: ["metered", "field_surveyed", "satellite_corroborated"], bar: "bg-primary-700" },
   { label: "Estimated with a factor", tags: ["estimated", "factor_based"], bar: "bg-primary-300" },
 ];
 
 /**
- * The client's three-level bar: what share of the emissions (in tonnes CO2e) rests on each kind of evidence. Satellite-corroborated
- * figures are not forced into a level, because the documents do not say which level they belong to. Figures with no tag are shown too.
+ * The client's three-level bar: what share of the emissions (in tonnes CO2e) rests on each kind of evidence. A satellite-corroborated
+ * figure counts with "Metered or surveyed", because a satellite detection is a measurement, not an estimate. OGMP 2.0 says satellites
+ * alone are not site-level measurement for level 5, so the legend says it is included. Figures with no tag are shown too.
  */
 function Reliability({ companyId, year, quarter }: { companyId: string; year: number; quarter: number }) {
   const load = useCallback((t: string) => ghg.evidenceOverview(t, companyId, year, quarter), [companyId, year, quarter]);
@@ -157,7 +158,6 @@ function Reliability({ companyId, year, quarter }: { companyId: string; year: nu
         if (total <= 0) return <p className="text-base text-gray-700">No emissions are entered for this quarter yet.</p>;
         const rows = [
           ...LEVELS.map((l) => ({ label: l.label, t: at(l.tags), bar: l.bar })),
-          { label: "Satellite-corroborated (level to be confirmed)", t: at(["satellite_corroborated"]), bar: "bg-primary-600" },
           { label: "No evidence tag", t: at(["none"]), bar: "bg-gray-400" },
         ];
         const pct = (t: number) => Math.round((t / total) * 100);
@@ -166,6 +166,7 @@ function Reliability({ companyId, year, quarter }: { companyId: string; year: nu
             <div className="flex h-4 w-full overflow-hidden rounded-full bg-gray-200" role="img" aria-label={rows.map((r) => `${r.label} ${pct(r.t)} percent`).join(", ")}>
               {rows.filter((r) => r.t > 0).map((r) => <div key={r.label} className={r.bar} style={{ width: `${(r.t / total) * 100}%` }} />)}
             </div>
+            <p className="mt-3 text-sm text-gray-700">Metered or surveyed includes figures corroborated by satellite detection. A satellite detection supports a figure and flags leaks to investigate. It does not replace a measurement at the site.</p>
             <ul className="mt-4 space-y-1 text-base text-gray-900">
               {rows.filter((r) => r.t > 0 || LEVELS.some((l) => l.label === r.label)).map((r) => (
                 <li key={r.label} className="flex items-center gap-3"><span aria-hidden="true" className={`size-3 shrink-0 rounded-sm ${r.bar}`} />{r.label}: <span className="font-semibold tabular-nums">{pct(r.t)}%</span> <span className="text-gray-700">({fmt(r.t, 0)} tCO2e)</span></li>

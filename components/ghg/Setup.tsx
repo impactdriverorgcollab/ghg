@@ -118,7 +118,7 @@ function useForm(d: CompanySetup) {
   const c = d.company;
   const s = (v: string | number | null) => (v === null ? "" : String(v));
   const [f, setF] = useState({
-    companyType: s(c.company_type), registrationNumber: s(c.registration_number), reportingBoundary: s(c.reporting_boundary), currentMethod: s(c.current_method),
+    companyType: s(c.company_type), registrationNumber: s(c.registration_number), taxId: s(c.tax_id), reportingBoundary: s(c.reporting_boundary), currentMethod: s(c.current_method),
     reportsToday: s(c.reports_today), mainNeed: s(c.main_need), expectedFacilities: s(c.expected_facilities), expectedUsers: s(c.expected_users),
   });
   return { f, set: (k: keyof typeof f) => (v: string) => setF({ ...f, [k]: v }) };
@@ -128,16 +128,17 @@ function CompanyStep({ companyId, d, canWrite, onSaved }: StepProps & { onSaved:
   const { f, set } = useForm(d);
   const { busy, error, saved, run } = useAct();
   return (
-    <Card title="Company" hint="The name and short code were set when your company was opened. Tell us what kind of company it is and its registration number.">
+    <Card title="Company" hint="The name and short code were set when your company was opened. Tell us what kind of company it is. The registration number and the Tax Identification Number are compulsory.">
       <form onSubmit={(e: FormEvent) => { e.preventDefault(); void run((t) => setupApi.save(t, companyId, { ...f }), () => onSaved("Saved.")); }} className="grid max-w-3xl grid-cols-1 gap-4 sm:grid-cols-2" noValidate>
         <TextField label="Company name" name="name" value={d.company.name} readOnly onChange={() => undefined} />
         <TextField label="Short code" name="abbr" value={d.company.abbreviation} readOnly onChange={() => undefined} />
         <Choice name="companyType" label="Company type" value={f.companyType} options={TYPE} disabled={!canWrite} onChange={set("companyType")} />
-        <TextField label="Company registration number" name="registrationNumber" optional value={f.registrationNumber} disabled={!canWrite} onChange={(e) => set("registrationNumber")(e.target.value)} />
+        <TextField label="Company registration number (RC)" name="registrationNumber" hint="Compulsory. As on your CAC certificate." value={f.registrationNumber} disabled={!canWrite} onChange={(e) => set("registrationNumber")(e.target.value)} />
+        <TextField label="Tax Identification Number (TIN)" name="taxId" hint="Compulsory. As issued by the tax authority." value={f.taxId} disabled={!canWrite} onChange={(e) => set("taxId")(e.target.value)} />
         <div className="sm:col-span-2 space-y-3">
           {error && <Alert>{error}</Alert>}
           {saved && <Alert tone="success">Saved.</Alert>}
-          <div className="max-w-48"><Button type="submit" variant="ghg" loading={busy} loadingLabel="Saving" disabled={!canWrite}>Save</Button></div>
+          <div className="max-w-48"><Button type="submit" variant="ghg" loading={busy} loadingLabel="Saving" disabled={!canWrite || !f.registrationNumber.trim() || !f.taxId.trim()}>Save</Button></div>
         </div>
       </form>
     </Card>
@@ -278,8 +279,8 @@ function FacilitiesExcel({ companyId, canWrite, limit, used, onSaved }: { compan
 
 const PLAN_CARDS: { key: PlanKey; blurb: string; price: string; points: string[] }[] = [
   { key: "explore", blurb: "Try the platform on one facility.", price: "Free", points: ["1 facility, 1 user", "Template guide and field list", "Data entry for Appendix A and C", "Basic checks (totals, required fields)", "Basic completeness dashboard", "Not included: filing-ready export, draft report, sign-off"] },
-  { key: "operator", blurb: "Everything to prepare a quarterly filing.", price: "$6,000 a year, about $500 a month", points: ["Up to 3 facilities, 5 users (extra facilities $1,200 a year each)", "Full NUPRC inventory forms and Excel import", "Full checks, each tied to a template clause", "Filing-ready Excel export (Appendix C)", "Draft report, nine sections, gaps marked", "Roles, sign-off and audit trail", "Evidence tags and file storage", "Full dashboard, email support"] },
-  { key: "enterprise", blurb: "For groups with many assets.", price: "From $25,000 a year", points: ["Everything in Operator", "Unlimited facilities and users", "Portfolio view across all assets", "Custom roles and approval steps", "Locked copies of every submitted version", "Guided onboarding and data load", "New NUPRC templates added as released"] },
+  { key: "operator", blurb: "Everything to prepare a quarterly filing.", price: "Priced per asset, billed annually", points: ["Annual subscription priced per asset, set by the administrator, with unlimited users", "Full NUPRC inventory forms and Excel import", "Full checks, each tied to a template clause", "Filing-ready Excel export (Appendix C)", "Draft report, nine sections, gaps marked", "Roles, sign-off and audit trail", "Evidence tags and file storage", "Full dashboard, email support"] },
+  { key: "enterprise", blurb: "For groups with many assets.", price: "Priced by agreement, billed annually", points: ["Everything in Operator", "Unlimited facilities and users", "Portfolio view across all assets", "Custom roles and approval steps", "Locked copies of every submitted version", "Guided onboarding and data load", "New NUPRC templates added as released"] },
   { key: "consultant", blurb: "For consultants who prepare reports for several operators. Each client's data stays separate.", price: "$3,000 a year plus $600 per client company", points: ["Every client company is its own record", "Full Operator features for each client"] },
 ];
 
@@ -293,6 +294,12 @@ function PlanStep({ companyId, d, canWrite, onChanged }: StepProps & { onChanged
         {d.company.requested_plan && <p className="text-base text-gray-700">You asked for the {PLAN_LABELS[d.company.requested_plan]} plan. The administrator will confirm it once the terms are agreed.</p>}
         <p className="mt-2 text-sm text-gray-700">Prices are suggested launch prices to be confirmed. Annual billing, invoiced in naira. No payment is taken in this tool.</p>
       </Card>
+      {d.subscription && (
+        <Card title="Your annual subscription">
+          <p className="text-base text-gray-900">{d.subscription.assets} {d.subscription.assets === 1 ? "asset" : "assets"} at {d.subscription.price_per_asset.toLocaleString("en-GB")} {d.subscription.currency} each is {d.subscription.annual_total.toLocaleString("en-GB")} {d.subscription.currency} a year.</p>
+          <p className="text-base text-gray-700">From {d.subscription.starts_on} to {d.subscription.ends_on}, {d.subscription.days_left >= 0 ? `${d.subscription.days_left} days left` : "ended"}. A year of figures stays together, so you can compare periods over time.</p>
+        </Card>
+      )}
       {error && <div className="mb-4"><Alert>{error}</Alert></div>}
       <div className="mb-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
         {PLAN_CARDS.map((c) => (
