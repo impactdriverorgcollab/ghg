@@ -931,3 +931,32 @@ export const ldarApi = {
   certify: (t: string, c: string, y: number, name: string) => call<{ fingerprint: string }>(t, `/companies/${c}/ldar/${y}/certify`, send("POST", { name })),
   reopen: (t: string, c: string, y: number, reason: string) => call<unknown>(t, `/companies/${c}/ldar/${y}/reopen`, send("POST", { reason })),
 };
+
+// ---------------------------------------------------------------------------------------------- emissions management plan
+export interface GmpItemField { key: string; label: string; type: "text" | "number" | "year" | "select" | "textarea"; options?: string[]; required?: boolean }
+export interface GmpSectionDef { key: string; title: string; asks: string[] }
+export interface GmpPlan { id: string; plan_year: number; horizon_years: number; baseline_year: number | null; threshold_pct: number; stage: string; status: "draft" | "approved"; approved_name: string | null; approved_at: string | null; fingerprint: string | null }
+export interface GmpItem { id: string; kind: "scope" | "risk" | "goal" | "project" | "role"; data: Record<string, string | number> }
+export interface GmpDerived {
+  inventoryByYear: { year: number; total: number; rows: number; incomplete: number; lowestTier: number | null }[];
+  hotspots: { source: string; total: number; share: number | null; cumulative: number | null; priority: boolean; incomplete: number }[];
+  equipment: { facility: string; facility_type: string; terrain: string; source_category: string; equipment_type: string; quantity: number | null; quantification_method: string | null; uncertainty_pct: number | null; uncertainty_rating: string | null }[];
+}
+export interface GmpView {
+  plan: GmpPlan | null;
+  sectionDefs: GmpSectionDef[];
+  itemFields: Record<string, GmpItemField[]>;
+  sections?: Record<string, string>;
+  items?: GmpItem[];
+  derived?: GmpDerived;
+  findings?: { rule: string; message: string; clause: string }[];
+}
+export const gmpApi = {
+  get: (t: string, c: string, y: number) => call<GmpView>(t, `/companies/${c}/gmp/${y}`),
+  settings: (t: string, c: string, y: number, body: Record<string, string>) => call<unknown>(t, `/companies/${c}/gmp/${y}`, { method: "PUT", body: JSON.stringify(body) }),
+  saveSection: (t: string, c: string, y: number, key: string, body: string) => call<unknown>(t, `/companies/${c}/gmp/${y}/sections/${key}`, { method: "PUT", body: JSON.stringify({ body }) }),
+  saveItem: (t: string, c: string, y: number, kind: string, body: Record<string, string>, id?: string) => call<unknown>(t, id ? `/companies/${c}/gmp/${y}/items/${kind}/${id}` : `/companies/${c}/gmp/${y}/items/${kind}`, { method: id ? "PUT" : "POST", body: JSON.stringify(body) }),
+  removeItem: (t: string, c: string, y: number, id: string) => call<unknown>(t, `/companies/${c}/gmp/${y}/items/${id}`, { method: "DELETE" }),
+  approve: (t: string, c: string, y: number, name: string) => call<unknown>(t, `/companies/${c}/gmp/${y}/approve`, { method: "POST", body: JSON.stringify({ name }) }),
+  reopen: (t: string, c: string, y: number, reason: string) => call<unknown>(t, `/companies/${c}/gmp/${y}/reopen`, { method: "POST", body: JSON.stringify({ reason }) }),
+};

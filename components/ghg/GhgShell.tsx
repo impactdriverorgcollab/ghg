@@ -58,6 +58,7 @@ const GROUPS: { label: string; items: NavItem[]; adminOnly?: boolean }[] = [
     items: [
       { name: "Report text", href: "/ghg/report", icon: DocumentIcon },
       { name: "Targets", href: "/ghg/targets", icon: FlagIcon },
+      { name: "Management plan", href: "/ghg/gmp", icon: DocumentIcon },
       { name: "Upload Excel", href: "/ghg/import", icon: UploadIcon },
     ],
   },
