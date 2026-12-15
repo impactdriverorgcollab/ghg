@@ -973,3 +973,65 @@ export const gmpApi = {
   approve: (t: string, c: string, y: number, name: string) => call<unknown>(t, `/companies/${c}/gmp/${y}/approve`, { method: "POST", body: JSON.stringify({ name }) }),
   reopen: (t: string, c: string, y: number, reason: string) => call<unknown>(t, `/companies/${c}/gmp/${y}/reopen`, { method: "POST", body: JSON.stringify({ reason }) }),
 };
+
+// ---------------------------------------------------------------------------------------------- benchmarking
+export interface BenchQuarter {
+  label: string; total: number; rows: number; incompleteRows: number; intensity: number | null;
+  sameQuarterLastYear: { label: string; total: number; intensity: number | null } | null;
+  change: number | null; changePct: number | null; intensityChangePct: number | null; note: string | null;
+}
+export interface BenchYear { year: number; total: number; monthsWithData: number; intensity: number | null; change: number | null; changePct: number | null; note: string | null }
+export interface BenchFacility { id: string; name: string; monthsWithData: number; total: number; previousTotal: number | null; changePct: number | null; intensity: number | null; incompleteRows: number; note: string | null; share: number | null }
+export interface OwnBenchmark { year: number; quarter: number; quarters: BenchQuarter[]; years: BenchYear[]; facilities: BenchFacility[] }
+export type PeerBenchmark = { optIn: boolean; optInAt: string | null; minPeers: number; basisNote: string } & (
+  | { available: false; reason: string; own?: number | null }
+  | { available: true; quarter: string; peers: number; own: number; ownCh4: number | null; median: number; p25: number; p75: number; ch4Median: number | null; position: "lower_quarter" | "middle_half" | "upper_quarter" }
+);
+export const benchmarkApi = {
+  own: (t: string, c: string, y: number, q: number) => call<OwnBenchmark>(t, `/companies/${c}/benchmark${qs({ year: y, quarter: q })}`),
+  peers: (t: string, c: string, y: number, q: number) => call<PeerBenchmark>(t, `/companies/${c}/benchmark/peers${qs({ year: y, quarter: q })}`),
+  consent: (t: string, c: string, optIn: boolean) => call<{ optIn: boolean }>(t, `/companies/${c}/benchmark/consent`, { method: "PUT", body: JSON.stringify({ optIn }) }),
+};
+
+// ---------------------------------------------------------------------------------------------- instrument intake
+export type InstrumentKind = "flare_meter" | "fuel_meter" | "leak_survey";
+export const INSTRUMENT_KIND_LABELS: Record<InstrumentKind, string> = { flare_meter: "Flare gas meter", fuel_meter: "Fuel gas meter", leak_survey: "Leak survey log" };
+export const METER_UNIT_LABELS: Record<string, string> = { m3: "cubic metres", thousand_m3: "thousand cubic metres", scf: "standard cubic feet", thousand_scf: "thousand standard cubic feet", mmscf: "million standard cubic feet" };
+export interface InstrumentProfile {
+  id: string; name: string; kind: InstrumentKind; facility_id: string | null; facility_name: string | null; emission_source_id: string | null;
+  source_category: string | null; equipment_type: string | null; mode: "volume" | "totalizer" | null; unit: string | null; date_format: "iso" | "dmy";
+  mapping: Record<string, string>; last_import: string | null;
+}
+export interface InstrumentMonth {
+  year: number; month: number; total: number; readings: number; days: number; daysInMonth: number; coverage: number; largestGapHours: number | null; resets: number;
+  existing: number | null; action: "save" | "partial" | "blocked"; warnings: string[];
+}
+export interface InstrumentLeakRow { row: number; leakRef: string; leakSize: string; ppm: number | null; action: "add" | "skip" | "error"; message: string | null }
+export interface IntakeReport {
+  instrument: string; kind: InstrumentKind; fileSha256: string; alreadyImported: string | null; rowsRead: number; rowsUsed: number;
+  rowErrors: { row: number; message: string }[]; rowErrorCount: number; months?: InstrumentMonth[]; leaks?: InstrumentLeakRow[]; saved: boolean; savedCount: number;
+}
+export interface InstrumentImportRow { id: string; instrument: string; kind: InstrumentKind; file_name: string; file_sha256: string; rows_read: number; rows_used: number; created_at: string }
+export const instrumentApi = {
+  list: (t: string, c: string) => call<InstrumentProfile[]>(t, `/companies/${c}/instruments`),
+  save: (t: string, c: string, body: Record<string, unknown>, id?: string) => call<{ id: string }>(t, id ? `/companies/${c}/instruments/${id}` : `/companies/${c}/instruments`, { method: id ? "PUT" : "POST", body: JSON.stringify(body) }),
+  remove: (t: string, c: string, id: string) => call<unknown>(t, `/companies/${c}/instruments/${id}`, { method: "DELETE" }),
+  imports: (t: string, c: string) => call<InstrumentImportRow[]>(t, `/companies/${c}/instrument-imports`),
+  /** Checks a file (commit false) or saves it (commit true). */
+  upload: async (t: string, c: string, id: string, file: File, o: { commit: boolean; acceptPartial?: boolean; surveyId?: string }) => {
+    const form = new FormData();
+    form.append("commit", String(o.commit));
+    form.append("acceptPartial", String(!!o.acceptPartial));
+    if (o.surveyId) form.append("surveyId", o.surveyId);
+    form.append("file", file);
+    let res: Response;
+    try {
+      res = await fetch(`${API}/ghg/companies/${c}/instruments/${id}/import`, { method: "POST", headers: { Authorization: `Bearer ${t}`, Accept: "application/json" }, body: form });
+    } catch {
+      throw new GhgFailure("We could not reach the server. Check your connection and try again.", 0);
+    }
+    const body = (await res.json().catch(() => null)) as (IntakeReport & { message?: string; issues?: Issue[] }) | null;
+    if (!res.ok) throw new GhgFailure(body?.message ?? "Something went wrong. Try again.", res.status, Array.isArray(body?.issues) ? body!.issues : []);
+    return body as IntakeReport;
+  },
+};

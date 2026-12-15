@@ -43,6 +43,7 @@ const GROUPS: { label: string; items: NavItem[]; adminOnly?: boolean }[] = [
       { name: "Calculation basis", href: "/ghg/calculations", icon: ClipboardCheckIcon },
       { name: "Incidents and measures", href: "/ghg/incidents", icon: AlertIcon },
       { name: "Evidence", href: "/ghg/evidence", icon: PaperclipIcon },
+      { name: "Instrument data", href: "/ghg/instruments", icon: UploadIcon },
     ],
   },
   {
@@ -58,6 +59,7 @@ const GROUPS: { label: string; items: NavItem[]; adminOnly?: boolean }[] = [
     items: [
       { name: "Report text", href: "/ghg/report", icon: DocumentIcon },
       { name: "Targets", href: "/ghg/targets", icon: FlagIcon },
+      { name: "Benchmarking", href: "/ghg/benchmarking", icon: ChartBarIcon },
       { name: "Management plan", href: "/ghg/gmp", icon: DocumentIcon },
       { name: "Upload Excel", href: "/ghg/import", icon: UploadIcon },
     ],
