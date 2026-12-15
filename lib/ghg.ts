@@ -688,7 +688,7 @@ export const adminApi = {
   resendEmail: (t: string, id: string) => call<unknown>(t, `/admin/emails/${id}/resend`, { method: "POST" }),
   audit: (t: string, companyId?: string) => call<AuditRow[]>(t, `/admin/audit${qs({ companyId })}`),
   settings: (t: string) => call<GhgSettings>(t, "/admin/settings"),
-  saveSettings: (t: string, body: { consistencyThresholdPct: string; evidencePolicy: string; nextSubmissionDate: string; defaultPricePerAsset: string; priceCurrency: string }) => call<GhgSettings>(t, "/admin/settings", { method: "PUT", body: JSON.stringify(body) }),
+  saveSettings: (t: string, body: { consistencyThresholdPct: string; evidencePolicy: string; nextSubmissionDate: string; defaultPricePerAsset?: string; priceCurrency?: string }) => call<GhgSettings>(t, "/admin/settings", { method: "PUT", body: JSON.stringify(body) }),
   accept: (t: string, token: string) => call<{ role: GhgRole; companyName: string | null }>(t, "/invitations/accept", { method: "POST", body: JSON.stringify({ token }) }),
   /** Public: what an invitation link is for. No sign-in needed. */
   lookup: async (token: string): Promise<InvitationLookup> => {
@@ -774,6 +774,7 @@ export interface CompanySetup {
     extra_facilities: number;
     requested_plan: PlanKey | null;
     setup_saved_at: string | null;
+    is_owner: boolean;
   };
   licences: { id: string; kind: string; number: string; interest: string }[];
   subscription: Subscription | null;
@@ -1034,4 +1035,33 @@ export const instrumentApi = {
     if (!res.ok) throw new GhgFailure(body?.message ?? "Something went wrong. Try again.", res.status, Array.isArray(body?.issues) ? body!.issues : []);
     return body as IntakeReport;
   },
+};
+
+// ---------------------------------------------------------------------------------------------- plans, prices and subscribing
+export type Currency = "NGN" | "USD";
+export const CURRENCY_LABELS: Record<Currency, string> = { NGN: "Naira (NGN)", USD: "US dollars (USD)" };
+export interface PriceSet { base: number | null; perUnit: number | null }
+export interface PlanCatalogueRow {
+  key: PlanKey; label: string; tagline: string; points: string[]; maxFacilities: number | null; maxUsers: number | null; features: string[];
+  unitLabel: "asset" | "client company" | null; prices: Partial<Record<Currency, PriceSet>>; purchasable: boolean; sortOrder: number;
+}
+export interface FeatureDef { key: string; label: string }
+export interface BillingInfo { paymentInstructions: string; provider: "paystack" | "manual" }
+export interface PlansResponse { plans: PlanCatalogueRow[]; features: FeatureDef[]; billing: BillingInfo }
+export interface OrderRow {
+  id: string; reference: string; plan: PlanKey; units: number; currency: Currency; baseFee: number; unitPrice: number; amount: number;
+  status: "pending" | "paid" | "cancelled"; method: "paystack" | "manual"; authorizationUrl: string | null; createdAt: string; paidAt: string | null;
+  note: string | null; companyName?: string; companyId?: string;
+}
+export const money = (n: number, currency: Currency) => new Intl.NumberFormat("en-NG", { style: "currency", currency, maximumFractionDigits: 2 }).format(n);
+export const billingApi = {
+  plans: (t: string) => call<PlansResponse>(t, "/plans"),
+  savePlan: (t: string, key: PlanKey, body: Record<string, unknown>) => call<PlanCatalogueRow>(t, `/admin/plans/${key}`, { method: "PUT", body: JSON.stringify(body) }),
+  saveBilling: (t: string, paymentInstructions: string) => call<BillingInfo>(t, "/admin/billing", { method: "PUT", body: JSON.stringify({ paymentInstructions }) }),
+  pending: (t: string) => call<OrderRow[]>(t, "/admin/orders"),
+  confirm: (t: string, id: string, note?: string) => call<OrderRow>(t, `/admin/orders/${id}/confirm`, { method: "POST", body: JSON.stringify({ note }) }),
+  orders: (t: string, c: string) => call<OrderRow[]>(t, `/companies/${c}/orders`),
+  order: (t: string, c: string, body: { plan: PlanKey; units?: number; currency: Currency; email?: string }) => call<OrderRow>(t, `/companies/${c}/orders`, { method: "POST", body: JSON.stringify(body) }),
+  verify: (t: string, c: string, idOrReference: string) => call<OrderRow>(t, `/companies/${c}/orders/${encodeURIComponent(idOrReference)}/verify`, { method: "POST" }),
+  cancel: (t: string, c: string, id: string) => call<unknown>(t, `/companies/${c}/orders/${id}`, { method: "DELETE" }),
 };

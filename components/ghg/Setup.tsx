@@ -3,13 +3,14 @@
 import { useCallback, useId, useState, type FormEvent } from "react";
 import { Loaded, useResource } from "@/components/dashboard/resource";
 import { Alert, Button, SelectField, TextField } from "@/components/ui/form";
-import { ghg, GhgFailure, PLAN_LABELS, setupApi, type CompanySetup, type FacilityImportReport, type PlanKey } from "@/lib/ghg";
+import { ghg, GhgFailure, setupApi, type CompanySetup, type FacilityImportReport } from "@/lib/ghg";
 import { getToken } from "@/lib/session";
 import Link from "next/link";
 import { CompanyGate } from "./CompanyGate";
 import { RequestCompany } from "./SignUp";
 import { TeamCard } from "./Team";
 import { useGhg } from "./GhgContext";
+import { PlanCards } from "./Plans";
 import { Card, FileButton, PageTitle, ReadOnlyNotice } from "./ui";
 
 const STEPS = [
@@ -277,22 +278,13 @@ function FacilitiesExcel({ companyId, canWrite, limit, used, onSaved }: { compan
   );
 }
 
-const PLAN_CARDS: { key: PlanKey; blurb: string; price: string; points: string[] }[] = [
-  { key: "explore", blurb: "Try the platform on one facility.", price: "Free", points: ["1 facility, 1 user", "Template guide and field list", "Data entry for Appendix A and C", "Basic checks (totals, required fields)", "Basic completeness dashboard", "Not included: filing-ready export, draft report, sign-off"] },
-  { key: "operator", blurb: "Everything to prepare a quarterly filing.", price: "Priced per asset, billed annually", points: ["Annual subscription priced per asset, set by the administrator, with unlimited users", "Full NUPRC inventory forms and Excel import", "Full checks, each tied to a template clause", "Filing-ready Excel export (Appendix C)", "Draft report, nine sections, gaps marked", "Roles, sign-off and audit trail", "Evidence tags and file storage", "Full dashboard, email support"] },
-  { key: "enterprise", blurb: "For groups with many assets.", price: "Priced by agreement, billed annually", points: ["Everything in Operator", "Unlimited facilities and users", "Portfolio view across all assets", "Custom roles and approval steps", "Locked copies of every submitted version", "Guided onboarding and data load", "New NUPRC templates added as released"] },
-  { key: "consultant", blurb: "For consultants who prepare reports for several operators. Each client's data stays separate.", price: "$3,000 a year plus $600 per client company", points: ["Every client company is its own record", "Full Operator features for each client"] },
-];
-
 function PlanStep({ companyId, d, canWrite, onChanged }: StepProps & { onChanged: (m: string) => void }) {
-  const { busy, error, run } = useAct();
   const p = d.plan;
   return (
     <>
       <Card title="Your plan" hint="Plans decide how many facilities and users you can have and whether the filing-ready outputs are open. The safety checks are the same on every plan.">
         <p className="mb-1 text-base text-gray-900">You are on the <strong>{p.label}</strong> plan. {p.facilityLimit === null ? `${p.used.facilities} facilities.` : `${p.used.facilities} of ${p.facilityLimit} facilities.`} {p.userLimit === null ? `${p.used.users} people.` : `${p.used.users} of ${p.userLimit} people (including open invitations).`}</p>
-        {d.company.requested_plan && <p className="text-base text-gray-700">You asked for the {PLAN_LABELS[d.company.requested_plan]} plan. The administrator will confirm it once the terms are agreed.</p>}
-        <p className="mt-2 text-sm text-gray-700">Prices are suggested launch prices to be confirmed. Annual billing, invoiced in naira. No payment is taken in this tool.</p>
+        <p className="mt-2 text-sm text-gray-700">Plans are billed for one year at a time. Choose a plan below to subscribe. Your plan starts as soon as the payment is confirmed.</p>
       </Card>
       {d.subscription && (
         <Card title="Your annual subscription">
@@ -300,23 +292,12 @@ function PlanStep({ companyId, d, canWrite, onChanged }: StepProps & { onChanged
           <p className="text-base text-gray-700">From {d.subscription.starts_on} to {d.subscription.ends_on}, {d.subscription.days_left >= 0 ? `${d.subscription.days_left} days left` : "ended"}. A year of figures stays together, so you can compare periods over time.</p>
         </Card>
       )}
-      {error && <div className="mb-4"><Alert>{error}</Alert></div>}
-      <div className="mb-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
-        {PLAN_CARDS.map((c) => (
-          <section key={c.key} aria-label={PLAN_LABELS[c.key]} className={`rounded-lg bg-white p-5 ${c.key === p.key ? "outline-2 outline-primary-700" : ""}`}>
-            <h2 className="text-lg font-semibold text-gray-900">{PLAN_LABELS[c.key]}{c.key === p.key ? " (your plan)" : ""}</h2>
-            <p className="text-base text-gray-700">{c.blurb}</p>
-            <p className="mt-2 text-xl font-semibold text-gray-900">{c.price}</p>
-            <ul className="mt-3 list-disc space-y-1 pl-5 text-base text-gray-900">{c.points.map((x) => <li key={x}>{x}</li>)}</ul>
-            {c.key !== p.key && canWrite && <div className="mt-4 max-w-56"><Button variant="secondary" loading={busy} loadingLabel="Sending" onClick={() => void run((t) => setupApi.requestPlan(t, companyId, c.key), () => onChanged("Your request was sent to the administrator."))}>Ask for {PLAN_LABELS[c.key]}</Button></div>}
-          </section>
-        ))}
-      </div>
+      <PlanCards companyId={companyId} currentPlan={p.key} isOwner={d.company.is_owner} onChanged={() => onChanged("")} />
       <TeamCard companyId={companyId} />
       {p.key === "consultant" && canWrite && (
         <div className="mb-6 rounded-lg bg-white p-5"><RequestCompany client /></div>
       )}
-      <p className="text-sm text-gray-700">All paid plans: annual invoice and purchase order accepted. The platform prepares your filing. Your responsible officer reviews and signs it.</p>
+      <p className="text-sm text-gray-700">The platform prepares your filing. Your responsible officer reviews and signs it.</p>
     </>
   );
 }

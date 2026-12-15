@@ -77,6 +77,7 @@ const GROUPS: { label: string; items: NavItem[]; adminOnly?: boolean }[] = [
     items: [
       { name: "Overview", href: "/ghg/admin", icon: HomeIcon },
       { name: "Operators", href: "/ghg/admin/operators", icon: BuildingIcon },
+      { name: "Plans and pricing", href: "/ghg/admin/plans", icon: FlagIcon },
       { name: "Access and invitations", href: "/ghg/admin/people", icon: UsersIcon },
       { name: "Email log", href: "/ghg/admin/emails", icon: BellIcon },
       { name: "Audit trail", href: "/ghg/admin/audit", icon: DocumentIcon },

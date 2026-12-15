@@ -165,12 +165,10 @@ function SettingsForm({ initial }: { initial: GhgSettings }) {
   const [pct, setPct] = useState(initial.consistencyThresholdPct === null ? "" : String(initial.consistencyThresholdPct));
   const [policy, setPolicy] = useState(initial.evidencePolicy);
   const [nextDate, setNextDate] = useState(initial.nextSubmissionDate ?? "");
-  const [price, setPrice] = useState(initial.defaultPricePerAsset === null ? "" : String(initial.defaultPricePerAsset));
-  const [currency, setCurrency] = useState<string>(initial.priceCurrency);
   const { busy, error, notice, run } = useAct();
   function save(e: FormEvent) {
     e.preventDefault();
-    void run("settings", (t) => adminApi.saveSettings(t, { consistencyThresholdPct: pct, evidencePolicy: policy, nextSubmissionDate: nextDate, defaultPricePerAsset: price, priceCurrency: currency }), "Saved. Quarters are checked against these from now on.");
+    void run("settings", (t) => adminApi.saveSettings(t, { consistencyThresholdPct: pct, evidencePolicy: policy, nextSubmissionDate: nextDate }), "Saved. Quarters are checked against these from now on.");
   }
   return (
     <form onSubmit={save} className="space-y-4 rounded-lg bg-white p-5 sm:p-6" noValidate>
@@ -182,11 +180,6 @@ function SettingsForm({ initial }: { initial: GhgSettings }) {
           <option value="off">Is not checked</option>
           <option value="warn">Gets a warning</option>
           <option value="block">Stops approval (an approver can waive with a reason)</option>
-        </SelectField>
-        <TextField label="Default price per asset, per year" name="defaultPrice" optional inputMode="decimal" hint="The starting price when you subscribe a company. You can change it for each company." value={price} onChange={(e) => setPrice(e.target.value)} />
-        <SelectField label="Price currency" name="priceCurrency" value={currency} onChange={(e) => setCurrency(e.target.value)}>
-          <option value="USD">US dollars</option>
-          <option value="NGN">Naira</option>
         </SelectField>
         <TextField label="Date of the next quarterly submission" name="nextSubmission" type="date" optional hint="Confirm the date with NUPRC first. Leave empty and the dashboard says it is not set." value={nextDate} onChange={(e) => setNextDate(e.target.value)} />
       </div>
@@ -543,6 +536,7 @@ function SubscriptionForm({ company, onSaved, defaults }: { company: AdminCompan
   return (
     <div className="space-y-2 rounded-lg bg-canvas p-3">
       <p className="text-sm font-semibold text-gray-900">Annual subscription</p>
+      <p className="text-sm text-gray-700">Companies subscribe themselves from their plan screen at the prices on Plans and pricing. Use this only for a special arrangement or to correct a company&apos;s subscription.</p>
       {sub ? <p className="text-sm text-gray-700">{sub.assets} {sub.assets === 1 ? "asset" : "assets"}, {sub.price_per_asset.toLocaleString("en-GB")} {sub.currency} each, to {sub.ends_on} ({sub.days_left >= 0 ? `${sub.days_left} days left` : "ended"}).</p> : <p className="text-sm text-gray-700">None yet. Until there is one, the plan allows 3 assets.</p>}
       <TextField label="Number of assets" name={`assets-${company.id}`} inputMode="numeric" value={assets} onChange={(e) => setAssets(e.target.value)} />
       <TextField label="Price per asset, per year" name={`price-${company.id}`} inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} />
