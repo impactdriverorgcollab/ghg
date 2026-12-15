@@ -197,7 +197,7 @@ function Cards({ companyId, year, quarter, total, complete, rows }: { companyId:
             <Tile label="Data complete" value={c.dataComplete.pct === null ? "No rows yet" : `${c.dataComplete.pct}%`} note={c.dataComplete.total > 0 ? `of the required fields in the ${rows} ${rows === 1 ? "row" : "rows"} entered. ${complete}.` : complete} />
             <Tile label="Total emissions" value={fmt(total, 0)} note="tonnes CO2e this quarter" />
             <Tile label="Methodology" value={tier} note={`Lowest tier in use. ${PLAN_NOTE[m.tier3Plan]}. ${TIER_NOTE}`} />
-            <Tile label="Next submission" value={c.nextSubmission ? whenText(c.nextSubmission) : "Not set"} note={c.nextSubmission ? "Date confirmed by the administrator" : "Confirm the date with NUPRC. The administrator sets it."} />
+            <Tile label="Next submission" value={c.nextSubmission ? whenText(c.nextSubmission) : "Not set"} note={c.nextSubmission ? (c.nextSubmissionInfo ? `${c.nextSubmissionInfo.daysLeft < 0 ? "The date has passed." : c.nextSubmissionInfo.daysLeft === 0 ? "Due today." : `${c.nextSubmissionInfo.daysLeft} ${c.nextSubmissionInfo.daysLeft === 1 ? "day" : "days"} left.`} Q${c.nextSubmissionInfo.quarter} ${c.nextSubmissionInfo.year} is ${c.nextSubmissionInfo.approved ? "approved" : "not approved yet"}.` : "Date confirmed by the administrator") : "Confirm the date with NUPRC. The administrator sets it."} />
           </div>
         );
       }}

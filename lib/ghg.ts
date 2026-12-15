@@ -822,6 +822,7 @@ export interface DashboardCards {
   dataComplete: { rows: number; filled: number; total: number; pct: number | null };
   methodology: { byFramework: { framework: string; tonnes: number; rows: number }[]; lowestTier: number | null; tier3Plan: "added" | "missing" | "not_needed" | "unknown" };
   nextSubmission: string | null;
+  nextSubmissionInfo: { daysLeft: number; year: number; quarter: number; approved: boolean } | null;
 }
 export interface Breakdown {
   byFacility: { name: string; total: number; incomplete: number }[];
@@ -1064,4 +1065,34 @@ export const billingApi = {
   order: (t: string, c: string, body: { plan: PlanKey; units?: number; currency: Currency; email?: string }) => call<OrderRow>(t, `/companies/${c}/orders`, { method: "POST", body: JSON.stringify(body) }),
   verify: (t: string, c: string, idOrReference: string) => call<OrderRow>(t, `/companies/${c}/orders/${encodeURIComponent(idOrReference)}/verify`, { method: "POST" }),
   cancel: (t: string, c: string, id: string) => call<unknown>(t, `/companies/${c}/orders/${id}`, { method: "DELETE" }),
+};
+
+// ---------------------------------------------------------------------------------------------- deadline reminders
+export interface ReminderPreview {
+  settings: { enabled: boolean; daysBefore: number[] };
+  plan: { enabled: boolean; deadline: string | null; daysLeft: number | null; year: number | null; quarter: number | null; offset: number | null; eligibleOffsets: number[]; reason: string | null };
+  companies: { id: string; name: string; verified: boolean; status: string | null; result: "not_verified" | "already_approved" | "already_sent" | "will_remind" | "nobody" }[];
+  log: { deadline: string; days_before: number; year: number; quarter: number; recipients: number; sent: boolean; created_at: string; company: string }[];
+}
+export const reminderApi = {
+  preview: (t: string) => call<ReminderPreview>(t, "/admin/reminders"),
+  save: (t: string, body: { enabled: boolean; daysBefore: string }) => call<unknown>(t, "/admin/reminders", { method: "PUT", body: JSON.stringify(body) }),
+  run: (t: string) => call<{ sent: number; companies: number }>(t, "/admin/reminders/run", { method: "POST" }),
+};
+
+// ---------------------------------------------------------------------------------------------- portfolio (staff)
+export interface PortfolioRow {
+  id: string; name: string; abbreviation: string; plan: PlanKey; verified: boolean; facilities: number; people: number;
+  subscription: { assets: number; planKey: string | null; endsOn: string; daysLeft: number } | null;
+  status: string; statusSince: string | null; rowsEntered: number; incompleteRows: number; total: number | null; intensity: number | null;
+  sameQuarterLastYear: number | null; changePct: number | null; evidenceFiles: number; checksFailing: number; findings: number; lastActivity: string | null;
+}
+export interface Portfolio {
+  year: number; quarter: number;
+  summary: { companies: number; verified: number; byPlan: Record<string, number>; byStatus: Record<string, number>; approved: number; facilities: number; total: number; companiesCounted: number; companiesLeftOut: number; note: string };
+  attention: { kind: string; company: string | null; text: string }[];
+  companies: PortfolioRow[];
+}
+export const portfolioApi = {
+  get: (t: string, y: number, q: number) => call<Portfolio>(t, `/admin/portfolio${qs({ year: y, quarter: q })}`),
 };

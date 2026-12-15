@@ -138,6 +138,9 @@ function Body({ d, companyId, year, quarter, reload }: { d: QuarterView; company
 
       <Next d={d} run={run} />
 
+      <Card title="Everything in one file" hint="The inventory Excel, the report in PDF and Word, the approved copy with its fingerprint, the evidence files for this quarter, and the leak detection report and management plan for the year when you have them. A list of every file with its checksum is inside. Whatever is not ready is left out and the read-me says why. The platform does not send it to NUPRC.">
+        <div className="w-full sm:w-72"><FileButton path={`/companies/${companyId}/quarters/${year}/${quarter}/package`} label="Download submission package (zip)" disabled={d.rows === 0} /></div>
+      </Card>
       <Card title="Excel and report">
         <p className="mb-4 text-base text-gray-700">
           The Excel is NUPRC&apos;s own file with this quarter filled in{d.status === "ready" || d.status === "submitted" || d.status === "certificate_received" ? ", taken from the approved copy" : ". It is marked as a draft until the quarter is approved"}.
