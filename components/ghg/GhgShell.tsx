@@ -9,6 +9,7 @@ import {
   PaperclipIcon, UploadIcon, UsersIcon,
 } from "@/components/ui/icons";
 import { useRailTip } from "@/components/ui/RailTip";
+import { NotificationBell } from "./NotificationBell";
 import { GHG_PLATFORM_NAME, GHG_ROLE_LABELS, type GhgRole } from "@/lib/ghg";
 import { RequestCompany } from "./SignUp";
 import { getUser } from "@/lib/session";
@@ -364,6 +365,8 @@ function Header({ email, roles, picker, onSidebarToggle, onSignOut }: { email: s
         <div className="min-w-0">{picker}</div>
       </div>
 
+      <div className="flex shrink-0 items-center gap-1">
+      <NotificationBell />
       <div className="relative shrink-0" ref={menuRef}>
         <button
           type="button"
@@ -394,6 +397,7 @@ function Header({ email, roles, picker, onSidebarToggle, onSignOut }: { email: s
             </button>
           </div>
         )}
+      </div>
       </div>
     </header>
   );

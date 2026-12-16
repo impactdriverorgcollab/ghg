@@ -8,6 +8,7 @@ import { getToken } from "@/lib/session";
 import { CompanyGate } from "./CompanyGate";
 import { FacilityPicker } from "./FacilityPicker";
 import { useGhg } from "./GhgContext";
+import { ProductionImport } from "./ProductionImport";
 import { Card, PageTitle, ReadOnlyNotice } from "./ui";
 
 /** Barrels of oil equivalent per facility and month. The intensity figures (kg CO2e per boe) need these. */
@@ -110,6 +111,7 @@ function Inner({ companyId, facilityId, picker }: { companyId: string; facilityI
           )}
         </Loaded>
       </Card>
+      {canWrite && <ProductionImport companyId={companyId} year={year} onSaved={reload} />}
     </div>
   );
 }

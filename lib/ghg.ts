@@ -1096,3 +1096,32 @@ export interface Portfolio {
 export const portfolioApi = {
   get: (t: string, y: number, q: number) => call<Portfolio>(t, `/admin/portfolio${qs({ year: y, quarter: q })}`),
 };
+
+// ---------------------------------------------------------------------------------------------- notifications
+export interface NotificationRow { id: string; kind: string; title: string; body: string; path: string | null; created_at: string; read: boolean; company: string | null }
+export const notificationApi = {
+  list: (t: string) => call<{ items: NotificationRow[]; unread: number }>(t, "/notifications"),
+  count: (t: string) => call<{ unread: number }>(t, "/notifications/count"),
+  read: (t: string, body: { ids?: string[]; all?: boolean }) => call<{ unread: number }>(t, "/notifications/read", { method: "POST", body: JSON.stringify(body) }),
+};
+
+// ---------------------------------------------------------------------------------------------- production import
+export interface ProductionImportRow { row: number; facility: string | null; year: number | null; month: number | null; boe: number | null; action: "create" | "update" | "error"; message: string | null }
+export interface ProductionImportReport { fileSha256: string; rows: ProductionImportRow[]; created: number; updated: number; errors: number; saved: boolean }
+export const productionImportApi = {
+  /** Checks a CSV or Excel file (commit false) or saves it (commit true). */
+  upload: async (t: string, c: string, file: File, commit: boolean) => {
+    const form = new FormData();
+    form.append("commit", String(commit));
+    form.append("file", file);
+    let res: Response;
+    try {
+      res = await fetch(`${API}/ghg/companies/${c}/production-import`, { method: "POST", headers: { Authorization: `Bearer ${t}`, Accept: "application/json" }, body: form });
+    } catch {
+      throw new GhgFailure("We could not reach the server. Check your connection and try again.", 0);
+    }
+    const body = (await res.json().catch(() => null)) as (ProductionImportReport & { message?: string; issues?: Issue[] }) | null;
+    if (!res.ok) throw new GhgFailure(body?.message ?? "Something went wrong. Try again.", res.status, Array.isArray(body?.issues) ? body!.issues : []);
+    return body as ProductionImportReport;
+  },
+};

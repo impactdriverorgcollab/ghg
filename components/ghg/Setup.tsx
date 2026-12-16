@@ -10,6 +10,7 @@ import { CompanyGate } from "./CompanyGate";
 import { RequestCompany } from "./SignUp";
 import { TeamCard } from "./Team";
 import { useGhg } from "./GhgContext";
+import { DataExportCard } from "./DataExportCard";
 import { PlanCards } from "./Plans";
 import { Card, FileButton, PageTitle, ReadOnlyNotice } from "./ui";
 
@@ -32,7 +33,8 @@ export function Setup() {
 }
 
 function Inner({ companyId }: { companyId: string }) {
-  const { canWrite } = useGhg();
+  const { canWrite, state } = useGhg();
+  const isAdminOrApprover = state.kind === "ready" && (state.access.isAdmin || state.access.roles.some((r) => r.companyId === companyId && r.role === "approver"));
   const [step, setStep] = useState<(typeof STEPS)[number]["key"]>("company");
   // The page reloads after a save, which clears each step, so the confirmation is kept here.
   const [notice, setNotice] = useState("");
@@ -64,7 +66,12 @@ function Inner({ companyId }: { companyId: string }) {
       <Loaded resource={res} reload={reload}>
         {(d) => (
           <>
-            {step === "company" && <CompanyStep companyId={companyId} d={d} canWrite={canWrite} onSaved={done} />}
+            {step === "company" && (
+              <>
+                <CompanyStep companyId={companyId} d={d} canWrite={canWrite} onSaved={done} />
+                {(d.company.is_owner || isAdminOrApprover) && <DataExportCard companyId={companyId} />}
+              </>
+            )}
             {step === "licences" && <LicencesStep companyId={companyId} d={d} canWrite={canWrite} onChanged={done} />}
             {step === "reporting" && <ReportingStep companyId={companyId} d={d} canWrite={canWrite} onSaved={done} />}
             {step === "plan" && <PlanStep companyId={companyId} d={d} canWrite={canWrite} onChanged={done} />}
