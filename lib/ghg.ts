@@ -775,6 +775,7 @@ export interface CompanySetup {
     requested_plan: PlanKey | null;
     setup_saved_at: string | null;
     is_owner: boolean;
+    reminders_enabled: boolean;
   };
   licences: { id: string; kind: string; number: string; interest: string }[];
   subscription: Subscription | null;
@@ -1071,13 +1072,14 @@ export const billingApi = {
 export interface ReminderPreview {
   settings: { enabled: boolean; daysBefore: number[] };
   plan: { enabled: boolean; deadline: string | null; daysLeft: number | null; year: number | null; quarter: number | null; offset: number | null; eligibleOffsets: number[]; reason: string | null };
-  companies: { id: string; name: string; verified: boolean; status: string | null; result: "not_verified" | "already_approved" | "already_sent" | "will_remind" | "nobody" }[];
+  companies: { id: string; name: string; verified: boolean; status: string | null; result: "not_verified" | "already_approved" | "already_sent" | "will_remind" | "nobody" | "opted_out" }[];
   log: { deadline: string; days_before: number; year: number; quarter: number; recipients: number; sent: boolean; created_at: string; company: string }[];
 }
 export const reminderApi = {
   preview: (t: string) => call<ReminderPreview>(t, "/admin/reminders"),
   save: (t: string, body: { enabled: boolean; daysBefore: string }) => call<unknown>(t, "/admin/reminders", { method: "PUT", body: JSON.stringify(body) }),
   run: (t: string) => call<{ sent: number; companies: number }>(t, "/admin/reminders/run", { method: "POST" }),
+  company: (t: string, c: string, enabled: boolean) => call<{ enabled: boolean }>(t, `/companies/${c}/reminders`, { method: "PUT", body: JSON.stringify({ enabled }) }),
 };
 
 // ---------------------------------------------------------------------------------------------- portfolio (staff)
@@ -1125,3 +1127,7 @@ export const productionImportApi = {
     return body as ProductionImportReport;
   },
 };
+
+// ---------------------------------------------------------------------------------------------- what is waiting on me
+export interface MyAction { kind: "review" | "approve" | "returned" | "order" | "due"; companyId: string; company: string; title: string; detail: string | null; path: string; since: string | null }
+export const myActionsApi = { list: (t: string) => call<MyAction[]>(t, "/my-actions") };

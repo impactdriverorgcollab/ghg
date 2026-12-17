@@ -14,6 +14,7 @@ const RESULT: Record<ReminderPreview["companies"][number]["result"], string> = {
   already_approved: "Quarter already approved",
   not_verified: "Company not verified yet",
   nobody: "Nobody with a role to send to",
+  opted_out: "Company has switched reminders off",
 };
 const longDate = (ymd: string) => new Date(`${ymd}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 

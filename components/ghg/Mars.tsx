@@ -102,6 +102,10 @@ export function MarsSection({ companyId, facilities }: { companyId: string; faci
 
   return (
     <Card title="IMEO MARS methane alerts" hint="Two connected forms for one alert. First record the alert and triage it. Then record what the site found and did. Leave out anything you do not know. The date IMEO can publish an unanswered alert is worked out as 30 days after you were notified.">
+      <div className="mb-6 flex flex-wrap gap-3">
+        <div className="w-full sm:w-64"><FileButton path={`/companies/${companyId}/mars-export?format=docx`} label="Download register (Word)" /></div>
+        <div className="w-full sm:w-64"><FileButton path={`/companies/${companyId}/mars-export?format=csv`} label="Download register (CSV)" /></div>
+      </div>
       <form onSubmit={submit} className="mb-6 grid max-w-4xl grid-cols-1 gap-4 sm:grid-cols-2" noValidate>
         <Part step="1" title="Alert and triage" hint="Who sent it, where and when it was seen, and how urgent it is.">
           <SelectField label="Facility" name="marsFacility" value={facilityId} onChange={set("facilityId")}>

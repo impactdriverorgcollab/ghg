@@ -149,6 +149,7 @@ function Body({ d, companyId, year, quarter, reload }: { d: QuarterView; company
           <div className="w-full sm:w-64"><Download companyId={companyId} year={year} quarter={quarter} disabled={d.rows === 0} /></div>
           <div className="w-full sm:w-64"><FileButton path={`/companies/${companyId}/quarters/${year}/${quarter}/report`} label="Download report (PDF)" disabled={d.rows === 0} /></div>
           <div className="w-full sm:w-64"><FileButton path={`/companies/${companyId}/quarters/${year}/${quarter}/report-word`} label="Download report (Word)" disabled={d.rows === 0} /></div>
+          <div className="w-full sm:w-64"><FileButton path={`/companies/${companyId}/quarters/${year}/${quarter}/summary`} label="Download one-page summary (PDF)" disabled={d.rows === 0} /></div>
           <Link href="/ghg/report" className="flex h-12 w-full items-center justify-center rounded-lg border border-gray-500 bg-white px-4 text-base font-semibold text-gray-900 hover:bg-gray-100 sm:w-64">Write the report text</Link>
           <Link href="/ghg/import" className="flex h-12 w-full items-center justify-center rounded-lg border border-gray-500 bg-white px-4 text-base font-semibold text-gray-900 hover:bg-gray-100 sm:w-64">Upload a filled Excel</Link>
         </div>

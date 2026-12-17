@@ -8,6 +8,7 @@ import { getToken } from "@/lib/session";
 import { CompanyGate } from "./CompanyGate";
 import { useGhg } from "./GhgContext";
 import { Trends } from "./Trends";
+import { MyActions } from "./MyActions";
 import { Empty, PageTitle, Section, StatusPill, Tile } from "./ui";
 import { Loaded, useResource } from "@/components/dashboard/resource";
 
@@ -29,6 +30,7 @@ function Inner({ companyId }: { companyId: string }) {
   return (
     <div>
       <PageTitle eyebrow={company?.name} title={`Q${quarter} ${year} GHG emissions inventory`}>{GHG_PLATFORM_NAME} prepares the files. Your responsible officer reviews and signs before anything goes to NUPRC.</PageTitle>
+      <MyActions />
 
       <div className="mb-6 grid max-w-xl grid-cols-5 gap-3">
         <div className="col-span-3"><SelectField label="Quarter" name="quarter" value={String(quarter)} onChange={(e) => setQuarter(Number(e.target.value))}>

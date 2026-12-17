@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useState, type FormEvent } from "react";
 import { Alert, Button, SelectField, TextField } from "@/components/ui/form";
 import { GhgFailure, ghg, type FacilityInput, type Issue } from "@/lib/ghg";
+import { downloadCsv } from "@/lib/csv";
 import { getToken } from "@/lib/session";
 import { CompanyGate } from "./CompanyGate";
 import { useGhg } from "./GhgContext";
@@ -67,6 +68,8 @@ function Inner({ companyId }: { companyId: string }) {
 
       <Loaded resource={res} reload={reload} empty={(d) => (d.length === 0 ? <Empty>No facilities yet. Add the first one below.</Empty> : null)}>
         {(rows) => (
+          <>
+          <div className="mb-3 max-w-52"><button type="button" onClick={() => downloadCsv("GHG_facilities.csv", ["Facility", "Type", "Field", "Concession", "Terrain", "Latitude", "Longitude", "Active"], rows.map((f) => [f.name, f.facility_type, f.field_name, f.concession, f.terrain, f.latitude ?? "Not provided", f.longitude ?? "Not provided", f.active ? "Yes" : "No"]))} className="min-h-11 w-full rounded-lg border border-gray-500 bg-white px-4 text-base font-semibold text-gray-900 hover:bg-gray-100">Download as CSV</button></div>
           <div tabIndex={0} className="mb-6 overflow-x-auto rounded-lg bg-white focus-visible:outline-2 focus-visible:outline-primary-700">
             <table className="w-full min-w-3xl text-left text-base">
               <caption className="sr-only">Facilities</caption>
@@ -99,6 +102,7 @@ function Inner({ companyId }: { companyId: string }) {
               </p>
             )}
           </div>
+          </>
         )}
       </Loaded>
 

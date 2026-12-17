@@ -11,6 +11,7 @@ import { RequestCompany } from "./SignUp";
 import { TeamCard } from "./Team";
 import { useGhg } from "./GhgContext";
 import { DataExportCard } from "./DataExportCard";
+import { RemindersCard } from "./RemindersCard";
 import { PlanCards } from "./Plans";
 import { Card, FileButton, PageTitle, ReadOnlyNotice } from "./ui";
 
@@ -69,6 +70,7 @@ function Inner({ companyId }: { companyId: string }) {
             {step === "company" && (
               <>
                 <CompanyStep companyId={companyId} d={d} canWrite={canWrite} onSaved={done} />
+                {(d.company.is_owner || isAdminOrApprover) && <RemindersCard companyId={companyId} enabled={d.company.reminders_enabled} onSaved={done} />}
                 {(d.company.is_owner || isAdminOrApprover) && <DataExportCard companyId={companyId} />}
               </>
             )}

@@ -3,6 +3,7 @@
 import { useCallback, useState, type FormEvent } from "react";
 import { Loaded, useResource } from "@/components/dashboard/resource";
 import { Alert, Button, SelectField, TextField } from "@/components/ui/form";
+import { downloadCsv } from "@/lib/csv";
 import { fmt, ghg, MONTHS } from "@/lib/ghg";
 import { getToken } from "@/lib/session";
 import { CompanyGate } from "./CompanyGate";
@@ -85,6 +86,8 @@ function Inner({ companyId, facilityId, picker }: { companyId: string; facilityI
       <Card title={`Saved for ${year}`}>
         <Loaded resource={res} reload={reload} empty={(d) => (d.length === 0 ? "No production entered for this year yet." : null)}>
           {(rows) => (
+            <>
+            {rows.length > 0 && <div className="mb-3 max-w-52"><button type="button" onClick={() => downloadCsv(`GHG_production_${year}.csv`, ["Facility", "Year", "Month", "Production (boe)", "Source"], rows.map((r) => [r.facility_name, r.year, MONTHS[r.month - 1], r.boe, r.source_note ?? ""]))} className="min-h-11 w-full rounded-lg border border-gray-500 bg-white px-4 text-base font-semibold text-gray-900 hover:bg-gray-100">Download as CSV</button></div>}
             <div tabIndex={0} className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-primary-700">
               <table className="w-full min-w-md text-left text-base">
                 <caption className="sr-only">Production by facility and month</caption>
@@ -108,6 +111,7 @@ function Inner({ companyId, facilityId, picker }: { companyId: string; facilityI
                 </tbody>
               </table>
             </div>
+            </>
           )}
         </Loaded>
       </Card>

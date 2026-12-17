@@ -7,7 +7,7 @@ import { fmt, ghg, type TargetProgress } from "@/lib/ghg";
 import { getToken } from "@/lib/session";
 import { CompanyGate } from "./CompanyGate";
 import { useGhg } from "./GhgContext";
-import { Card, PageTitle, ReadOnlyNotice } from "./ui";
+import { Card, FileButton, PageTitle, ReadOnlyNotice } from "./ui";
 
 const STATUS: Record<string, { label: string; look: string }> = {
   on_track: { label: "On track", look: "bg-ghg-50 text-ghg-800" },
@@ -69,6 +69,10 @@ function Inner({ companyId }: { companyId: string }) {
         Set a target against a base year. Setting one also switches on the check that three earlier years of data exist. Progress is judged only on a complete year, and the expected path is a straight line from the base year to the target year.
       </PageTitle>
       <ReadOnlyNotice />
+      <div className="mb-4 flex flex-wrap gap-3">
+        <div className="w-full sm:w-64"><FileButton path={`/companies/${companyId}/targets-export?format=docx`} label="Download targets (Word)" /></div>
+        <div className="w-full sm:w-64"><FileButton path={`/companies/${companyId}/targets-export?format=csv`} label="Download targets (CSV)" /></div>
+      </div>
       <Card title="Add a target">
         <form onSubmit={submit} className="grid max-w-3xl grid-cols-1 gap-4 sm:grid-cols-3" noValidate>
           <div className="sm:col-span-3"><TextField label="What is the target" name="tDesc" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="For example cut flaring emissions" /></div>
