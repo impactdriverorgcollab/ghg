@@ -66,7 +66,7 @@ function SourceTable({ rows, facilityId, onChanged, onEdit, canWrite }: { rows: 
   }
 
   return (
-    <div className="mb-6 overflow-x-auto rounded-lg bg-white">
+    <div tabIndex={0} className="mb-6 overflow-x-auto rounded-lg bg-white focus-visible:outline-2 focus-visible:outline-primary-700">
       {error && <div className="p-4"><Alert>{error}</Alert></div>}
       <table className="w-full min-w-4xl text-left text-base">
         <caption className="sr-only">Sources at this facility</caption>

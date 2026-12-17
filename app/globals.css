@@ -29,6 +29,9 @@
 
   --shadow-menu: 0 4px 16px rgb(22 30 49 / 0.16);
 
+  /* Poppins sets wide. A slight negative tracking makes dense screens read tighter without changing the type size. */
+  --tracking-snug: -0.01em;
+
   --font-sans: var(--font-poppins), system-ui, sans-serif;
 }
 

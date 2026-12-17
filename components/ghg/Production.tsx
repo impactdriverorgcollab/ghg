@@ -85,7 +85,7 @@ function Inner({ companyId, facilityId, picker }: { companyId: string; facilityI
       <Card title={`Saved for ${year}`}>
         <Loaded resource={res} reload={reload} empty={(d) => (d.length === 0 ? "No production entered for this year yet." : null)}>
           {(rows) => (
-            <div className="overflow-x-auto">
+            <div tabIndex={0} className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-primary-700">
               <table className="w-full min-w-md text-left text-base">
                 <caption className="sr-only">Production by facility and month</caption>
                 <thead>

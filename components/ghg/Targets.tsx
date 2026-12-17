@@ -105,7 +105,7 @@ function Progress({ t, canWrite, onRemove }: { t: TargetProgress; canWrite: bool
   return (
     <Card title={t.description} hint={`${t.reductionPct}% below ${t.baseYear} by ${t.targetYear}${t.targetTotal !== null ? `, which is ${fmt(t.targetTotal, 0)} tonnes CO2e` : ""}.`}>
       {t.note && <p className="mb-3 rounded-lg bg-amber-50 px-4 py-3 text-base text-amber-950">{t.note}</p>}
-      <div className="overflow-x-auto">
+      <div tabIndex={0} className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-primary-700">
         <table className="w-full min-w-md text-left text-base">
           <caption className="sr-only">Progress by year for {t.description}</caption>
           <thead>

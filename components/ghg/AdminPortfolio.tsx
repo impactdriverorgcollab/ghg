@@ -110,10 +110,10 @@ function Body({ d }: { d: Portfolio }) {
           </SelectField>
           <div className="flex items-end"><button type="button" onClick={download} className="min-h-12 w-full rounded-lg border border-gray-500 bg-white px-4 text-base font-semibold text-gray-900 hover:bg-gray-100">Download as CSV</button></div>
         </div>
-        <div className="overflow-x-auto">
+        <div tabIndex={0} className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-primary-700">
           <table className="w-full min-w-3xl text-left text-base">
             <thead>
-              <tr>{["Company", "Status", "Emissions (t)", "Against last year", "Gaps", "Subscription", ""].map((h) => <th key={h} scope="col" className="px-3 py-2 text-sm font-semibold text-gray-700">{h}</th>)}</tr>
+              <tr>{["Company", "Status", "Emissions (t)", "Against last year", "Gaps", "Subscription", "Open"].map((h) => <th key={h} scope="col" className="px-3 py-2 text-sm font-semibold text-gray-700">{h === "Open" ? <span className="sr-only">Open the company</span> : h}</th>)}</tr>
             </thead>
             <tbody className="divide-y divide-gray-200">
               {list.slice(0, 100).map((r) => (

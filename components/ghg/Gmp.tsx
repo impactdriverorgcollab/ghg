@@ -179,7 +179,7 @@ function ItemList({ kind, title, hint, fields, items, companyId, year, edit, rel
 function Table({ head, rows }: { head: string[]; rows: (string | number)[][] }) {
   if (rows.length === 0) return <p className="rounded-lg bg-white p-5 text-base text-gray-700">Nothing to show yet.</p>;
   return (
-    <div className="overflow-x-auto rounded-lg bg-white">
+    <div tabIndex={0} className="overflow-x-auto rounded-lg bg-white focus-visible:outline-2 focus-visible:outline-primary-700">
       <table className="w-full min-w-xl text-left text-base">
         <thead><tr className="border-b border-gray-200 text-sm text-gray-700">{head.map((h) => <th key={h} scope="col" className="px-4 py-2 font-normal">{h}</th>)}</tr></thead>
         <tbody className="divide-y divide-gray-200">{rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j} className="px-4 py-2 text-gray-900">{c}</td>)}</tr>)}</tbody>

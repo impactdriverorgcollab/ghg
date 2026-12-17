@@ -8,11 +8,11 @@ import { useGhg } from "./GhgContext";
 
 export function PageTitle({ eyebrow, title, children, action }: { eyebrow?: string; title: string; children?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
         {eyebrow && <p className="text-sm text-gray-700">{eyebrow}</p>}
-        <h1 className="text-3xl font-semibold tracking-tight text-gray-900">{title}</h1>
-        {children && <p className="mt-1 max-w-2xl text-base text-gray-700">{children}</p>}
+        <h1 className="text-2xl font-semibold leading-tight tracking-tight text-gray-900">{title}</h1>
+        {children && <p className="mt-1 max-w-2xl text-base text-gray-700 sm:text-sm">{children}</p>}
       </div>
       {action}
     </div>
@@ -24,11 +24,11 @@ export function Card({ title, hint, children }: { title?: string; hint?: string;
   return (
     <section aria-label={title} className="mb-4 overflow-hidden rounded-lg bg-white">
       {title && (
-        <div className="border-b border-gray-200 bg-canvas px-5 py-3">
+        <div className="border-b border-gray-200 bg-canvas px-4 py-3 sm:px-5">
           <h2 className="text-base font-semibold text-gray-900">{title}</h2>
         </div>
       )}
-      <div className="p-5 sm:p-6">
+      <div className="p-4 sm:p-5">
         {hint && <p className="mb-4 text-sm text-gray-700">{hint}</p>}
         {children}
       </div>
@@ -39,10 +39,10 @@ export function Card({ title, hint, children }: { title?: string; hint?: string;
 /** A figure tile, as on the Impact Driver framework dashboard: plain label, large number. */
 export function Tile({ label, value, note }: { label: string; value: string | number; note?: string }) {
   return (
-    <div className="rounded-lg bg-white p-5">
-      <p className="text-base text-gray-900">{label}</p>
-      <p className="mt-1 text-4xl font-semibold tabular-nums text-gray-900">{value}</p>
-      {note && <p className="mt-1 text-sm text-gray-700">{note}</p>}
+    <div className="rounded-lg bg-white p-4">
+      <p className="text-sm text-gray-700">{label}</p>
+      <p className="mt-1 text-3xl font-semibold leading-tight tracking-tight tabular-nums text-gray-900">{value}</p>
+      {note && <p className="mt-2 text-sm leading-snug text-gray-700">{note}</p>}
     </div>
   );
 }
@@ -51,8 +51,8 @@ export function Tile({ label, value, note }: { label: string; value: string | nu
 export function Section({ title, id, right, children }: { title: string; id: string; right?: ReactNode; children: ReactNode }) {
   return (
     <section aria-labelledby={id}>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h2 id={id} className="text-lg font-semibold text-gray-900">{title}</h2>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <h2 id={id} className="text-lg font-semibold leading-tight text-gray-900">{title}</h2>
         {right}
       </div>
       {children}
@@ -202,5 +202,5 @@ export function FileButton({ path, label, variant = "secondary", disabled }: { p
 }
 
 export function Empty({ children }: { children: ReactNode }) {
-  return <p className="rounded-lg bg-white p-5 text-base text-gray-700">{children}</p>;
+  return <p className="rounded-lg bg-white p-4 text-base text-gray-700">{children}</p>;
 }

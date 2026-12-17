@@ -67,7 +67,7 @@ function Inner({ companyId }: { companyId: string }) {
 
       <Loaded resource={res} reload={reload} empty={(d) => (d.length === 0 ? <Empty>No facilities yet. Add the first one below.</Empty> : null)}>
         {(rows) => (
-          <div className="mb-6 overflow-x-auto rounded-lg bg-white">
+          <div tabIndex={0} className="mb-6 overflow-x-auto rounded-lg bg-white focus-visible:outline-2 focus-visible:outline-primary-700">
             <table className="w-full min-w-3xl text-left text-base">
               <caption className="sr-only">Facilities</caption>
               <thead>

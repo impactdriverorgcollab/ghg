@@ -325,7 +325,7 @@ function FacilitiesCard({ companyId, d, canWrite, onChanged }: StepProps & { onC
     <Card title="Your facilities" hint="One row per facility. You can add more later. This sets up your Appendix A and C records.">
       <Loaded resource={res} reload={reload} empty={(rows) => (rows.length === 0 ? "No facility added yet." : null)}>
         {(rows) => (
-          <div className="mb-6 overflow-x-auto">
+          <div tabIndex={0} className="mb-6 overflow-x-auto focus-visible:outline-2 focus-visible:outline-primary-700">
             <table className="w-full min-w-xl text-left text-base">
               <caption className="sr-only">Your facilities</caption>
               <thead>

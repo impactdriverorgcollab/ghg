@@ -253,7 +253,7 @@ function OperatorsInner() {
       </Card>
       <Loaded resource={res} reload={reload} empty={(d) => (d.length === 0 ? "No operator has been added yet." : null)}>
         {(rows) => (
-          <div className="overflow-x-auto rounded-lg bg-white">
+          <div tabIndex={0} className="overflow-x-auto rounded-lg bg-white focus-visible:outline-2 focus-visible:outline-primary-700">
             <table className="w-full min-w-3xl text-left text-base">
               <caption className="sr-only">Operators</caption>
               <thead>

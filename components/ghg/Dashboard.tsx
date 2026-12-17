@@ -30,7 +30,7 @@ function Inner({ companyId }: { companyId: string }) {
     <div>
       <PageTitle eyebrow={company?.name} title={`Q${quarter} ${year} GHG emissions inventory`}>{GHG_PLATFORM_NAME} prepares the files. Your responsible officer reviews and signs before anything goes to NUPRC.</PageTitle>
 
-      <div className="mb-6 grid max-w-xl grid-cols-5 gap-4">
+      <div className="mb-6 grid max-w-xl grid-cols-5 gap-3">
         <div className="col-span-3"><SelectField label="Quarter" name="quarter" value={String(quarter)} onChange={(e) => setQuarter(Number(e.target.value))}>
           {[1, 2, 3, 4].map((q) => (
             <option key={q} value={q}>Q{q}: {MONTH_RANGE[q - 1]}</option>
@@ -65,45 +65,45 @@ function Body({ d, companyId, year, quarter }: { d: QuarterSummary; companyId: s
   if (notStarted.length > 0) attention.push({ title: "Facilities not started", text: `${notStarted.map((f) => f.name).join(", ")} ${notStarted.length === 1 ? "has" : "have"} no rows this quarter.` });
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-8">
       <Section title="Quarter overview" id="overview-h">
         <Cards companyId={companyId} year={year} quarter={quarter} total={d.totalTco2e} complete={`${complete} of ${d.facilities.length} facilities complete`} rows={rows} />
       </Section>
 
       <Section title="Needs attention" id="attention-h">
         {attention.length === 0 ? (
-          <p className="rounded-lg bg-white p-5 text-base text-gray-700">Nothing to fix right now.</p>
+          <p className="rounded-lg bg-white p-4 text-base text-gray-700 sm:text-sm">No open issues for this quarter.</p>
         ) : (
           <ul className="divide-y divide-gray-200 overflow-hidden rounded-lg bg-white">
             {attention.map((a) => (
-              <li key={a.title} className="grid grid-cols-1 items-center gap-x-4 gap-y-1 px-5 py-4 sm:grid-cols-3">
-                <span className="text-base font-semibold text-gray-900">{a.title}</span>
-                <span className="text-base text-gray-700 sm:col-span-2">{a.text}</span>
+              <li key={a.title} className="grid grid-cols-1 items-center gap-x-4 gap-y-1 px-4 py-3 sm:grid-cols-3">
+                <span className="text-base font-semibold text-gray-900 sm:text-sm">{a.title}</span>
+                <span className="text-base text-gray-700 sm:col-span-2 sm:text-sm">{a.text}</span>
               </li>
             ))}
           </ul>
         )}
       </Section>
 
-      <Section title="Facility status" id="facilities-h" right={<Link href="/ghg/emissions" className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary-900 px-4 text-base font-semibold text-white transition-colors hover:bg-primary-850 active:bg-primary-800">Enter monthly emissions</Link>}>
-        <div className="overflow-x-auto rounded-lg bg-white">
-          <table className="w-full min-w-xl text-left text-base">
+      <Section title="Facility status" id="facilities-h" right={<Link href="/ghg/emissions" className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary-900 px-4 text-sm font-semibold text-white transition-colors hover:bg-primary-850 active:bg-primary-800">Enter monthly emissions</Link>}>
+        <div tabIndex={0} className="overflow-x-auto rounded-lg bg-white focus-visible:outline-2 focus-visible:outline-primary-700">
+          <table className="w-full min-w-xl text-left text-base sm:text-sm">
             <caption className="sr-only">Facility status for the quarter</caption>
             <thead>
               <tr className="border-b border-gray-200 text-sm text-gray-700">
-                <th scope="col" className="px-5 py-3 font-normal">Facility</th>
-                <th scope="col" className="px-5 py-3 font-normal">Months entered</th>
-                <th scope="col" className="px-5 py-3 font-normal">Status</th>
-                <th scope="col" className="px-5 py-3 text-right font-normal">tonnes CO2e</th>
+                <th scope="col" className="px-4 py-2.5 font-normal">Facility</th>
+                <th scope="col" className="px-4 py-2.5 font-normal">Months entered</th>
+                <th scope="col" className="px-4 py-2.5 font-normal">Status</th>
+                <th scope="col" className="px-4 py-2.5 text-right font-normal">tonnes CO2e</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-200">
               {d.facilities.map((f) => (
                 <tr key={f.id}>
-                  <td className="px-5 py-3 text-gray-900">{f.name} <span className="text-gray-600">({f.facility_type})</span></td>
-                  <td className="px-5 py-3 tabular-nums text-gray-900">{f.months_entered} of 3</td>
-                  <td className="px-5 py-3"><StatusPill status={f.status} /></td>
-                  <td className="px-5 py-3 text-right tabular-nums text-gray-900">{fmt(f.total_tco2e, 0)}</td>
+                  <td className="px-4 py-2.5 text-gray-900">{f.name} <span className="text-gray-600">({f.facility_type})</span></td>
+                  <td className="px-4 py-2.5 tabular-nums text-gray-900">{f.months_entered} of 3</td>
+                  <td className="px-4 py-2.5"><StatusPill status={f.status} /></td>
+                  <td className="px-4 py-2.5 text-right tabular-nums text-gray-900">{fmt(f.total_tco2e, 0)}</td>
                 </tr>
               ))}
             </tbody>
@@ -112,14 +112,14 @@ function Body({ d, companyId, year, quarter }: { d: QuarterSummary; companyId: s
       </Section>
 
       {basic ? (
-        <p className="rounded-lg bg-white p-5 text-base text-gray-700">You are on the Explore plan, which has the basic completeness dashboard. Emissions by source, how reliable the numbers are and the trends are part of the Operator plan.</p>
+        <p className="rounded-lg bg-white p-4 text-base text-gray-700 sm:text-sm">You are on the Explore plan, which has the basic completeness dashboard. Emissions by source, data reliability and trends are part of the Operator plan.</p>
       ) : (
         <>
           <Section title="Emissions by source (tonnes CO2e)" id="source-h">
             <BySource companyId={companyId} year={year} quarter={quarter} facilityIds={d.facilities.map((f) => f.id)} />
           </Section>
 
-          <Section title="How reliable are the numbers?" id="reliable-h">
+          <Section title="Data reliability" id="reliable-h">
             <Reliability companyId={companyId} year={year} quarter={quarter} />
           </Section>
 
@@ -129,7 +129,7 @@ function Body({ d, companyId, year, quarter }: { d: QuarterSummary; companyId: s
         </>
       )}
 
-      <p className="text-base text-gray-700">
+      <p className="text-base text-gray-700 sm:text-sm">
         <Link href="/ghg/submission" className="font-semibold underline underline-offset-2">Open the filing</Link> to check, review and approve this quarter, or <Link href="/ghg/sources" className="font-semibold underline underline-offset-2">update the source inventory</Link>.
       </p>
     </div>
@@ -162,16 +162,16 @@ function Reliability({ companyId, year, quarter }: { companyId: string; year: nu
         ];
         const pct = (t: number) => Math.round((t / total) * 100);
         return (
-          <div className="rounded-lg bg-white p-5">
-            <div className="flex h-4 w-full overflow-hidden rounded-full bg-gray-200" role="img" aria-label={rows.map((r) => `${r.label} ${pct(r.t)} percent`).join(", ")}>
+          <div className="rounded-lg bg-white p-4 sm:p-5">
+            <div className="flex h-3 w-full overflow-hidden rounded-full bg-gray-200" role="img" aria-label={rows.map((r) => `${r.label} ${pct(r.t)} percent`).join(", ")}>
               {rows.filter((r) => r.t > 0).map((r) => <div key={r.label} className={r.bar} style={{ width: `${(r.t / total) * 100}%` }} />)}
             </div>
-            <p className="mt-3 text-sm text-gray-700">Metered or surveyed includes figures corroborated by satellite detection. A satellite detection supports a figure and flags leaks to investigate. It does not replace a measurement at the site.</p>
-            <ul className="mt-4 space-y-1 text-base text-gray-900">
+            <ul className="mt-4 space-y-1 text-base text-gray-900 sm:text-sm">
               {rows.filter((r) => r.t > 0 || LEVELS.some((l) => l.label === r.label)).map((r) => (
                 <li key={r.label} className="flex items-center gap-3"><span aria-hidden="true" className={`size-3 shrink-0 rounded-sm ${r.bar}`} />{r.label}: <span className="font-semibold tabular-nums">{pct(r.t)}%</span> <span className="text-gray-700">({fmt(r.t, 0)} tCO2e)</span></li>
               ))}
             </ul>
+            <p className="mt-3 text-sm text-gray-700">Metered or surveyed includes figures corroborated by satellite detection. Satellite data supports a figure and flags leaks to investigate. It does not replace a site measurement.</p>
           </div>
         );
       }}
@@ -193,7 +193,7 @@ function Cards({ companyId, year, quarter, total, complete, rows }: { companyId:
         const m = c.methodology;
         const tier = m.lowestTier === null ? "Not entered" : `Tier ${m.lowestTier}`;
         return (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Tile label="Data complete" value={c.dataComplete.pct === null ? "No rows yet" : `${c.dataComplete.pct}%`} note={c.dataComplete.total > 0 ? `of the required fields in the ${rows} ${rows === 1 ? "row" : "rows"} entered. ${complete}.` : complete} />
             <Tile label="Total emissions" value={fmt(total, 0)} note="tonnes CO2e this quarter" />
             <Tile label="Methodology" value={tier} note={`Lowest tier in use. ${PLAN_NOTE[m.tier3Plan]}. ${TIER_NOTE}`} />
@@ -236,23 +236,23 @@ function BySource({ companyId, year, quarter, facilityIds }: { companyId: string
       {(b: Breakdown) => {
         const max = Math.max(...b.bySource.map((x) => x.total), 1);
         return (
-          <div className="rounded-lg bg-white p-5">
-            <ul className="space-y-3">
+          <div className="rounded-lg bg-white p-4 sm:p-5">
+            <ul className="space-y-2">
               {b.bySource.map((x) => (
                 <li key={x.name}>
-                  <button type="button" onClick={() => void show(x.name)} aria-expanded={open === x.name} className="block min-h-11 w-full text-left">
-                    <span className="flex items-baseline justify-between gap-3 text-base text-gray-900"><span>{x.name}</span><span className="font-semibold tabular-nums">{fmt(x.total, 0)}</span></span>
-                    <span className="mt-1 block h-3 w-full overflow-hidden rounded-full bg-gray-200"><span className="block h-full rounded-full bg-primary-700" style={{ width: `${Math.max((x.total / max) * 100, x.total > 0 ? 2 : 0)}%` }} /></span>
+                  <button type="button" onClick={() => void show(x.name)} aria-expanded={open === x.name} className="-mx-2 block min-h-11 w-full rounded-lg px-2 py-1 text-left transition-colors hover:bg-gray-50 active:bg-gray-100">
+                    <span className="flex items-baseline justify-between gap-3 text-base text-gray-900 sm:text-sm"><span>{x.name}</span><span className="font-semibold tabular-nums">{fmt(x.total, 0)}</span></span>
+                    <span className="mt-1.5 block h-2 w-full overflow-hidden rounded-full bg-gray-200"><span className="block h-full rounded-full bg-primary-700" style={{ width: `${Math.max((x.total / max) * 100, x.total > 0 ? 2 : 0)}%` }} /></span>
                   </button>
                   {open === x.name && (
-                    <div className="mt-2 rounded-lg bg-canvas p-4">
-                      {error && <p className="text-base text-red-900">{error}</p>}
-                      {!error && rows === null && <p className="text-base text-gray-700">Loading the records.</p>}
-                      {rows && rows.length === 0 && <p className="text-base text-gray-700">No records.</p>}
+                    <div className="mt-2 rounded-lg bg-canvas px-4 py-3 text-base sm:text-sm">
+                      {error && <p className="text-red-900">{error}</p>}
+                      {!error && rows === null && <p className="text-gray-700">Loading records…</p>}
+                      {rows && rows.length === 0 && <p className="text-gray-700">No records.</p>}
                       {rows && rows.length > 0 && (
                         <ul className="divide-y divide-gray-200">
                           {rows.map((r) => (
-                            <li key={r.id} className="py-2 text-base text-gray-900">{r.facility_name}, {r.year}-{String(r.month).padStart(2, "0")}: {r.total === null ? "total not worked out" : `${fmt(r.total, 0)} tCO2e`}. {r.framework_adopted ?? "No method"}. Evidence: {r.evidence_tag ? r.evidence_tag.replace(/_/g, " ") : "none"}.</li>
+                            <li key={r.id} className="py-2 text-gray-900">{r.facility_name}, {r.year}-{String(r.month).padStart(2, "0")}: {r.total === null ? "total not worked out" : `${fmt(r.total, 0)} tCO2e`}. {r.framework_adopted ?? "No method"}. Evidence: {r.evidence_tag ? r.evidence_tag.replace(/_/g, " ") : "none"}.</li>
                           ))}
                         </ul>
                       )}
@@ -261,7 +261,7 @@ function BySource({ companyId, year, quarter, facilityIds }: { companyId: string
                 </li>
               ))}
             </ul>
-            <p className="mt-3 text-sm text-gray-700">Click any bar to see the records and evidence behind it.</p>
+            <p className="mt-3 text-sm text-gray-700">Select a source to see its monthly records and evidence.</p>
           </div>
         );
       }}

@@ -19,7 +19,7 @@ export function Trends({ companyId, year, quarter }: { companyId: string; year: 
   const view = VIEWS.find((v) => v.grain === grain)!;
   return (
     <div>
-      <div role="radiogroup" aria-label="Compare by" className="mb-4 flex flex-wrap gap-2">
+      <div role="radiogroup" aria-label="Compare by" className="mb-3 flex flex-wrap gap-2">
         {VIEWS.map((v) => (
           <button
             key={v.grain}
@@ -27,7 +27,7 @@ export function Trends({ companyId, year, quarter }: { companyId: string; year: 
             role="radio"
             aria-checked={v.grain === grain}
             onClick={() => setGrain(v.grain)}
-            className={`min-h-11 rounded-full border px-4 text-base transition-colors ${v.grain === grain ? "border-ghg-700 bg-ghg-50 font-semibold text-ghg-800" : "border-gray-500 bg-white text-gray-900 hover:bg-gray-100 active:bg-gray-200"}`}
+            className={`min-h-11 rounded-full border px-4 text-base transition-colors sm:text-sm ${v.grain === grain ? "border-ghg-700 bg-ghg-50 font-semibold text-ghg-800" : "border-gray-500 bg-white text-gray-900 hover:bg-gray-100 active:bg-gray-200"}`}
           >
             {v.label}
           </button>
@@ -52,10 +52,10 @@ function Chart({ points, grain, heading, tableRows }: { points: TrendPoint[]; gr
   const shortLabel = (p: TrendPoint) => (grain === "month" ? p.label.split(" ")[0] : p.label);
 
   return (
-    <div className="rounded-lg bg-white p-5 sm:p-6">
+    <div className="rounded-lg bg-white p-4 sm:p-5">
       <p className="mb-3 text-sm text-gray-700">Total tonnes CO2e for {heading}. A period with no entries shows no bar.</p>
       {!any ? (
-        <p className="text-base text-gray-700">Nothing entered in {heading}.</p>
+        <p className="text-base text-gray-700 sm:text-sm">Nothing entered in {heading}.</p>
       ) : (
         <>
           <svg viewBox={`0 0 ${W} ${H + 36}`} role="img" aria-label={`Total emissions for ${heading}. ${points.map((p) => `${p.label}: ${p.rows ? fmt(p.total, 0) : "no data"}`).join(". ")}.`} className="h-auto w-full">
@@ -72,14 +72,14 @@ function Chart({ points, grain, heading, tableRows }: { points: TrendPoint[]; gr
               );
             })}
           </svg>
-          {points.some((p) => p.incompleteRows > 0) && <p className="mb-2 text-sm text-gray-700">Grey bars have rows with a gas not entered, so the total is a lower figure than the truth.</p>}
+          {points.some((p) => p.incompleteRows > 0) && <p className="mb-2 text-sm text-gray-700">Grey bars include rows with a gas not entered, so their totals are understated.</p>}
         </>
       )}
 
       <h3 className="mt-4 text-base font-semibold text-gray-900">Gases and intensity</h3>
       <p className="mb-2 text-sm text-gray-700">Intensity is kilograms CO2e per barrel of oil equivalent. It needs production for every month that has emissions, so it is left blank when production is missing.</p>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-lg text-left text-base">
+      <div tabIndex={0} className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-primary-700">
+        <table className="w-full min-w-lg text-left text-base sm:text-sm">
           <caption className="sr-only">Gases and intensity for each period</caption>
           <thead>
             <tr className="border-b border-gray-200 text-sm text-gray-700">
@@ -106,7 +106,7 @@ function Chart({ points, grain, heading, tableRows }: { points: TrendPoint[]; gr
         </table>
       </div>
       {latest.intensity === null && latest.intensityNote && (
-        <p className="mt-3 text-base text-gray-700">{latest.label}: {latest.intensityNote} <Link href="/ghg/production" className="font-semibold underline underline-offset-2">Enter production</Link>.</p>
+        <p className="mt-3 text-base text-gray-700 sm:text-sm">{latest.label}: {latest.intensityNote} <Link href="/ghg/production" className="font-semibold underline underline-offset-2">Enter production</Link>.</p>
       )}
     </div>
   );

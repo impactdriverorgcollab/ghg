@@ -70,6 +70,7 @@ const GROUPS: { label: string; items: NavItem[]; adminOnly?: boolean }[] = [
     items: [
       { name: "Company setup", href: "/ghg/setup", icon: ClipboardCheckIcon },
       { name: "People and roles", href: "/ghg/people", icon: UsersIcon },
+      { name: "Help", href: "/ghg/help", icon: DocumentIcon },
     ],
   },
   {
@@ -150,7 +151,10 @@ function Frame({ children }: { children: ReactNode }) {
     state.kind === "ready" ? [...new Set(state.access.roles.filter((r) => r.role === "ghg_admin" || r.companyId === company?.id).map((r) => r.role))] : [];
 
   return (
-    <div className="flex h-dvh overflow-hidden bg-canvas text-gray-900">
+    // "relative" on the frame and on main matters: screen-reader-only text (captions, hidden labels) is absolutely positioned.
+    // Without a positioned ancestor it is placed against the whole document, stretches it past the window, and the entire
+    // frame scrolls away leaving white space below. With it, that text stays inside main and scrolls with the content.
+    <div className="relative flex h-dvh overflow-hidden bg-canvas tracking-snug text-gray-900">
       <Sidebar isExpanded={isExpanded} onToggle={toggle} onSignOut={signOut} isAdmin={isAdmin} adminMode={adminMode} />
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <Header
@@ -181,8 +185,8 @@ function Frame({ children }: { children: ReactNode }) {
             )
           }
         />
-        <main className="scrollbar-page flex-1 overflow-y-auto">
-          <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+        <main className="scrollbar-page relative min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
             {state.kind === "loading" && <PageSkeleton />}
             {state.kind === "error" && (
               <div className="max-w-md space-y-4">
@@ -373,10 +377,10 @@ function Header({ email, roles, picker, onSidebarToggle, onSignOut }: { email: s
           onClick={() => setMenuOpen((o) => !o)}
           aria-expanded={menuOpen}
           aria-haspopup="menu"
-          aria-label="Account menu"
           className="flex min-h-11 items-center gap-2 rounded-lg pl-1 pr-2 transition-colors hover:bg-gray-100 active:bg-gray-200"
         >
-          <span className="grid size-8 place-items-center rounded-lg bg-primary-700 text-xs font-semibold text-white">{initials(email)}</span>
+          <span aria-hidden="true" className="grid size-8 place-items-center rounded-lg bg-primary-700 text-xs font-semibold text-white">{initials(email)}</span>
+          <span className="sr-only">Account menu, </span>
           <span className="hidden max-w-40 truncate text-sm font-semibold text-gray-900 sm:block">{email}</span>
           <ChevronDownIcon className={`hidden size-4 text-gray-700 transition-transform duration-200 sm:block ${menuOpen ? "rotate-180" : ""}`} />
         </button>

@@ -106,7 +106,7 @@ function Result({ report, busy, onSave }: { report: ImportReport; busy: boolean;
         </p>
       )}
 
-      <div className="overflow-x-auto">
+      <div tabIndex={0} className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-primary-700">
         <table className="w-full min-w-xl text-left text-base">
           <caption className="sr-only">Result for each row of the Excel</caption>
           <thead>
