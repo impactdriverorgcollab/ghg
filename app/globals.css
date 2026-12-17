@@ -37,7 +37,8 @@
 
 /* GHG reporting module colours, taken from the client's NUPRC emissions platform screens: deep green menu and left panel,
    mid green buttons, pale green tints, warm off-white page. Scoped to the module, so Impact Driver keeps its navy. */
-.ghg-theme {
+.ghg-theme,
+.uecs-theme {
   --color-primary-50: #e6f2ec;
   --color-primary-300: #a9d2bd; /* secondary text on the dark green menu, passes AA there */
   --color-primary-600: #1c7f66;
