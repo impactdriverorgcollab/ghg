@@ -8,6 +8,7 @@ import { formatDate, formatDateTime, UecsFailure, words, type FieldMeta, type Pa
 import { useUecs } from "./UecsContext";
 
 export { Loaded };
+import { Card } from "@/components/ghg/ui";
 export { Card, Empty, PageTitle, Section, Tile } from "@/components/ghg/ui";
 
 const message = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong. Try again.");
@@ -318,6 +319,8 @@ export function EntityForm({ entity, initial, fixed = {}, hide = [], onSaved, on
 
 // ---------------------------------------------------------------- one register
 
+const IMPORTABLE = ["licences", "assets", "facilities", "wells", "departments"];
+
 const cellText = (f: FieldMeta, r: Row) => {
   const v = r[f.key];
   if (v === null || v === undefined || v === "") return "";
@@ -337,6 +340,7 @@ export function Register({ entity, title, intro, detailHref, canWrite, extraFilt
   const [offset, setOffset] = useState(0);
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<Row | null>(null);
+  const [importing, setImporting] = useState(false);
   const limit = 50;
   const writable = canWrite ?? can(...(def?.canWriteWith ?? []));
   const query = new URLSearchParams({ limit: String(limit), offset: String(offset), ...(q ? { q } : {}), ...Object.fromEntries(Object.entries({ ...filters, ...extraFilters }).filter(([, v]) => v)) }).toString();
@@ -352,11 +356,22 @@ export function Register({ entity, title, intro, detailHref, canWrite, extraFilt
           {intro && <p className="mt-1 max-w-2xl text-base text-gray-700 sm:text-sm">{intro}</p>}
         </div>
         {writable && !adding && !editing && (
-          <div className="w-full sm:w-56">
-            <Button onClick={() => setAdding(true)}>Add {def.label.toLowerCase()}</Button>
+          <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+            <div className="w-full sm:w-56">
+              <Button onClick={() => setAdding(true)}>Add {def.label.toLowerCase()}</Button>
+            </div>
+            {IMPORTABLE.includes(entity) && (
+              <div className="w-full sm:w-56">
+                <Button variant="secondary" onClick={() => setImporting((v) => !v)}>
+                  Import from a spreadsheet
+                </Button>
+              </div>
+            )}
           </div>
         )}
       </div>
+
+      {importing && <ImportCard title={`Import ${def.plural.toLowerCase()} from a spreadsheet`} hint="Save your spreadsheet as CSV. Links are matched by name, so what they point at must already be registered. Every row is checked first." path={`/imports/register/${entity}`} templatePath={`/imports/register/${entity}/template`} onDone={reload} />}
 
       {(adding || editing) && (
         <section aria-label={editing ? `Edit ${def.label}` : `Add ${def.label}`} className="mb-5 rounded-lg bg-white p-4 sm:p-5">
@@ -629,5 +644,72 @@ export function Evidence({ entityType, entityId, files, canUpload, onChanged, ca
         </div>
       )}
     </div>
+  );
+}
+
+// ---------------------------------------------------------------- spreadsheet import
+
+/** Check a CSV file row by row, then import it. Nothing is saved until the whole file is clean. */
+export function ImportCard({ title, hint, path, templatePath, onDone }: { title: string; hint: string; path: string; templatePath: string; onDone: () => void }) {
+  const { api } = useUecs();
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [result, setResult] = useState<{ rows: number; problems: { row: number; message: string }[]; imported: number; committed: boolean } | null>(null);
+  async function send(commit: boolean) {
+    const file = input.current?.files?.[0];
+    if (!file) return setError("Choose a CSV file first.");
+    setBusy(true);
+    setError("");
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      form.append("commit", String(commit));
+      const r = await api.upload<NonNullable<typeof result>>(path, form);
+      setResult(r);
+      if (r.committed) onDone();
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Card title={title} hint={hint}>
+      <div className="space-y-3">
+        <div className="max-w-64">
+          <FileButton path={templatePath} label="Download the template" />
+        </div>
+        {error && <Alert>{error}</Alert>}
+        <input ref={input} type="file" accept=".csv,text/csv" aria-label="CSV file" className="block min-h-11 w-full text-base text-gray-900 file:mr-3 file:min-h-11 file:rounded-lg file:border file:border-gray-500 file:bg-white file:px-4 file:font-semibold" />
+        <div className="flex flex-wrap gap-3">
+          <div className="w-full sm:w-44">
+            <Button variant="secondary" onClick={() => send(false)} loading={busy} loadingLabel="Checking">
+              Check the file
+            </Button>
+          </div>
+          <div className="w-full sm:w-44">
+            <Button onClick={() => send(true)} loading={busy} loadingLabel="Importing">
+              Import
+            </Button>
+          </div>
+        </div>
+        {result && result.problems.length === 0 && <Alert tone="success">{result.committed ? `${result.imported} rows were added.` : `All ${result.rows} rows look right. Choose Import to save them.`}</Alert>}
+        {result && result.problems.length > 0 && (
+          <div>
+            <Alert>
+              {result.problems.length} problem{result.problems.length === 1 ? "" : "s"} found. {result.imported > 0 ? "" : "Nothing was saved. "}Fix them in the spreadsheet and check again.
+            </Alert>
+            <ul className="mt-2 space-y-1 text-base text-gray-900">
+              {result.problems.slice(0, 50).map((x, i) => (
+                <li key={i}>
+                  Row {x.row}: {x.message}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+    </Card>
   );
 }

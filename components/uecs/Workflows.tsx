@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import { Alert, Button } from "@/components/ui/form";
+import { Alert, Button, TextAreaField } from "@/components/ui/form";
 import { BackLink, Card, Empty, EntityForm, Evidence, Facts, FilterSelect, Loaded, Notice, Pager, PageTitle, Pill, SearchBar, Steps, Table, Td, Timeline, useLoad } from "./kit";
 import { useUecs } from "./UecsContext";
 import { formatDate, words, type Page, type Row } from "@/lib/uecs";
@@ -187,7 +187,8 @@ export function AuditDetail({ id }: { id: string }) {
         {(a) => (
           <div className="space-y-4">
             <Title row={a} entity="audits" />
-            <EntityFacts entity="audits" row={a} onChanged={reload} />
+            <EntityFacts entity="audits" row={a} onChanged={reload} hide={["checklist"]} />
+            <ChecklistCard auditId={id} template={a.checklist ? String(a.checklist) : ""} manage={manage} onFinding={reloadFinds} />
             <Card title="Findings">
               {message && <div className="mb-3"><Alert tone="success">{message}</Alert></div>}
               <Loaded resource={finds} reload={reloadFinds} empty={(d) => (d.total === 0 && !adding ? "No findings recorded." : null)}>
@@ -208,6 +209,79 @@ export function AuditDetail({ id }: { id: string }) {
         )}
       </Loaded>
     </div>
+  );
+}
+
+interface Check { id: string; position: number; text: string; result: string; note: string | null; findingId: string | null; findingRef: string | null; checkedByLabel: string | null }
+
+/** The audit's checks, one result each. A failed check can raise a finding in one step. */
+function ChecklistCard({ auditId, template, manage, onFinding }: { auditId: string; template: string; manage: boolean; onFinding: () => void }) {
+  const { api } = useUecs();
+  const [res, reload] = useLoad(() => api.get<{ items: Check[]; total: number; done: number; failed: number }>(`/audits/${auditId}/checklist`), [auditId]);
+  const [lines, setLines] = useState("");
+  const [failing, setFailing] = useState<string | null>(null);
+  const [note, setNote] = useState("");
+  const [error, setError] = useState("");
+  const run = async (fn: () => Promise<unknown>) => {
+    setError("");
+    try {
+      await fn();
+      reload();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Something went wrong. Try again.");
+    }
+  };
+  return (
+    <Card title="Checklist" hint="One line per check. Record a result for each. A failed check needs a note, and can become a finding.">
+      {error && <div className="mb-3"><Alert>{error}</Alert></div>}
+      <Loaded resource={res} reload={reload}>
+        {(d) => (
+          <div className="space-y-4">
+            {d.total > 0 && <p className="text-base text-gray-900">{d.done} of {d.total} checked{d.failed ? `, ${d.failed} failed` : ""}.</p>}
+            {d.total === 0 && <p className="text-base text-gray-700">No checks yet.</p>}
+            <ul className="divide-y divide-gray-200">
+              {d.items.map((c) => (
+                <li key={c.id} className="py-3">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <p className="min-w-0 text-base text-gray-900">{c.text}</p>
+                    <Pill status={c.result === "pass" ? "compliant" : c.result === "fail" ? "non_compliant" : c.result === "not_applicable" ? "not_applicable" : "pending"} label={c.result === "pending" ? "Not checked" : c.result === "pass" ? "Pass" : c.result === "fail" ? "Fail" : "Not applicable"} />
+                  </div>
+                  {c.note && <p className="text-sm text-gray-800">{c.note}</p>}
+                  {c.findingRef && <p className="text-sm text-gray-700">Raised as {c.findingRef}.</p>}
+                  {manage && (
+                    <div className="mt-1 flex flex-wrap gap-1">
+                      {[["pass", "Pass"], ["not_applicable", "Not applicable"], ["pending", "Reset"]].map(([r, label]) => (
+                        <button key={r} type="button" onClick={() => run(() => api.put(`/audits/${auditId}/checklist/${c.id}`, { result: r }))} disabled={c.result === r} className="min-h-11 rounded-lg px-3 font-semibold underline underline-offset-2 hover:bg-gray-100 disabled:opacity-50">{label}</button>
+                      ))}
+                      <button type="button" onClick={() => { setFailing(c.id); setNote(c.note ?? ""); }} className="min-h-11 rounded-lg px-3 font-semibold text-red-800 underline underline-offset-2 hover:bg-red-50">Fail</button>
+                      {c.result === "fail" && !c.findingId && <button type="button" onClick={() => run(async () => { await api.post(`/audits/${auditId}/checklist/${c.id}/finding`, {}); onFinding(); })} className="min-h-11 rounded-lg px-3 font-semibold text-primary-800 underline underline-offset-2 hover:bg-gray-100">Raise a finding</button>}
+                    </div>
+                  )}
+                  {failing === c.id && (
+                    <div className="mt-2 space-y-2 rounded-lg bg-canvas p-3">
+                      <TextAreaField label="What was found" name={`note-${c.id}`} value={note} onChange={(e) => setNote(e.target.value)} />
+                      <div className="flex flex-wrap gap-2">
+                        <div className="w-full sm:w-40"><Button onClick={() => run(async () => { await api.put(`/audits/${auditId}/checklist/${c.id}`, { result: "fail", note }); setFailing(null); })}>Record the failure</Button></div>
+                        <div className="w-full sm:w-32"><Button variant="secondary" onClick={() => setFailing(null)}>Cancel</Button></div>
+                      </div>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+            {manage && (
+              <div className="space-y-3 rounded-lg bg-canvas p-3">
+                <TextAreaField label="Add checks, one per line" name="lines" optional value={lines} onChange={(e) => setLines(e.target.value)} rows={4} />
+                <div className="flex flex-wrap gap-2">
+                  <div className="w-full sm:w-44"><Button onClick={() => run(async () => { await api.post(`/audits/${auditId}/checklist`, { lines }); setLines(""); })}>Add the checks</Button></div>
+                  {d.total === 0 && template && <div className="w-full sm:w-64"><Button variant="secondary" onClick={() => run(() => api.post(`/audits/${auditId}/checklist`, { lines: template }))}>Use the checklist text</Button></div>}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </Loaded>
+    </Card>
   );
 }
 

@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { Alert, Button, CheckboxField, SelectField, TextAreaField, TextField } from "@/components/ui/form";
+import { DataCard } from "./Account";
 import { Card, Facts, Loaded, Notice, PageTitle, Pill, Table, Td, useLoad } from "./kit";
 import { useUecs } from "./UecsContext";
 import { formatDate, UecsFailure, words } from "@/lib/uecs";
@@ -35,6 +36,7 @@ export function Setup() {
             <Card title="Company details">
               <SetupForm org={o} onSaved={load} />
             </Card>
+            <DataCard />
           </div>
         )}
       </Loaded>

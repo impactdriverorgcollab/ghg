@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { Alert, Button } from "@/components/ui/form";
-import { BackLink, Card, Evidence, Facts, FieldInput, FileButton, FilterSelect, Loaded, Notice, Pager, PageTitle, Pill, SearchBar, Steps, Table, Td, Timeline, useLoad, type Step } from "./kit";
+import { BackLink, Card, Evidence, Facts, FieldInput, FilterSelect, ImportCard, Loaded, Notice, Pager, PageTitle, Pill, SearchBar, Steps, Table, Td, Timeline, useLoad, type Step } from "./kit";
 import { useUecs } from "./UecsContext";
 import { formatDate, UecsFailure, words, type FieldMeta, type Page } from "@/lib/uecs";
 
@@ -149,51 +149,7 @@ export function ObligationForm({ initial, fixed = {}, onSaved, onCancel }: { ini
 }
 
 function ImportPanel({ onDone }: { onDone: () => void }) {
-  const { api } = useUecs();
-  const input = useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [result, setResult] = useState<{ rows: number; problems: { row: number; message: string }[]; imported: number; committed: boolean } | null>(null);
-  async function send(commit: boolean) {
-    const file = input.current?.files?.[0];
-    if (!file) return setError("Choose a CSV file first.");
-    setBusy(true);
-    setError("");
-    try {
-      const form = new FormData();
-      form.append("file", file);
-      form.append("commit", String(commit));
-      const r = await api.upload<NonNullable<typeof result>>("/imports/obligations", form);
-      setResult(r);
-      if (r.committed) onDone();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Something went wrong. Try again.");
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <Card title="Import obligations from a spreadsheet" hint="Save your spreadsheet as CSV. Every row is checked first, and nothing is saved until the whole file is clean.">
-      <div className="space-y-3">
-        <div className="max-w-64"><FileButton path="/imports/obligations/template" label="Download the template" /></div>
-        {error && <Alert>{error}</Alert>}
-        <input ref={input} type="file" accept=".csv,text/csv" aria-label="CSV file" className="block min-h-11 w-full text-base text-gray-900 file:mr-3 file:min-h-11 file:rounded-lg file:border file:border-gray-500 file:bg-white file:px-4 file:font-semibold" />
-        <div className="flex flex-wrap gap-3">
-          <div className="w-full sm:w-44"><Button variant="secondary" onClick={() => send(false)} loading={busy} loadingLabel="Checking">Check the file</Button></div>
-          <div className="w-full sm:w-44"><Button onClick={() => send(true)} loading={busy} loadingLabel="Importing">Import</Button></div>
-        </div>
-        {result && result.problems.length === 0 && <Alert tone="success">{result.committed ? `${result.imported} obligations were added.` : `All ${result.rows} rows look right. Choose Import to save them.`}</Alert>}
-        {result && result.problems.length > 0 && (
-          <div>
-            <Alert>{result.problems.length} problem{result.problems.length === 1 ? "" : "s"} found. Nothing was saved. Fix them in the spreadsheet and check again.</Alert>
-            <ul className="mt-2 space-y-1 text-base text-gray-900">
-              {result.problems.slice(0, 50).map((p, i) => <li key={i}>Row {p.row}: {p.message}</li>)}
-            </ul>
-          </div>
-        )}
-      </div>
-    </Card>
-  );
+  return <ImportCard title="Import obligations from a spreadsheet" hint="Save your spreadsheet as CSV. Every row is checked first, and nothing is saved until the whole file is clean." path="/imports/obligations" templatePath="/imports/obligations/template" onDone={onDone} />;
 }
 
 interface Detail extends Obligation {

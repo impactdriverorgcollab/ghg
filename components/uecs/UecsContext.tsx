@@ -16,7 +16,7 @@ export interface OrgApi {
   upload: <T,>(path: string, form: FormData) => Promise<T>;
   file: (path: string) => Promise<{ blob: Blob; name: string }>;
   /** For things that are not about one organisation: the regulatory library and shared lists. */
-  root: { get: <T,>(path: string) => Promise<T>; post: <T,>(path: string, body?: unknown) => Promise<T>; put: <T,>(path: string, body?: unknown) => Promise<T> };
+  root: { get: <T,>(path: string) => Promise<T>; post: <T,>(path: string, body?: unknown) => Promise<T>; put: <T,>(path: string, body?: unknown) => Promise<T>; del: <T,>(path: string) => Promise<T> };
 }
 
 interface Value {
@@ -97,7 +97,7 @@ export function UecsProvider({ children }: { children: ReactNode }) {
       del: (p) => http.del(token(), base + p),
       upload: (p, f) => http.upload(token(), base + p, f),
       file: (p) => fetchFile(token(), base + p),
-      root: { get: (p) => http.get(token(), p), post: (p, b) => http.post(token(), p, b), put: (p, b) => http.put(token(), p, b) },
+      root: { get: (p) => http.get(token(), p), post: (p, b) => http.post(token(), p, b), put: (p, b) => http.put(token(), p, b), del: (p) => http.del(token(), p) },
     };
     const perms = new Set(org?.permissions ?? []);
     const choose = (id: string) => {

@@ -75,6 +75,9 @@ export function UecsSignIn() {
         </Button>
       </form>
       <p className="mx-auto mt-3 max-w-md text-center text-sm text-gray-800">
+        By signing in you agree to the <Link href="/uecs/terms" className="font-semibold underline underline-offset-2">terms</Link> and accept the <Link href="/uecs/privacy" className="font-semibold underline underline-offset-2">privacy notice</Link>.
+      </p>
+      <p className="mx-auto mt-3 max-w-md text-center text-sm text-gray-800">
         New here? <a href={CORE_REGISTER} className="font-semibold underline underline-offset-2">Create an account</a>, then sign in. If your company already uses this system, ask its administrator for an invitation.
       </p>
     </SignInShell>

@@ -22,7 +22,7 @@ interface NavItem {
   platformOnly?: boolean;
 }
 
-const PUBLIC_PATHS = ["/uecs/sign-in", "/uecs/join"];
+const PUBLIC_PATHS = ["/uecs/sign-in", "/uecs/join", "/uecs/terms", "/uecs/privacy"];
 
 const GROUPS: { label: string; items: NavItem[] }[] = [
   {
@@ -97,7 +97,7 @@ const initials = (text: string) =>
     .toUpperCase() || "?";
 
 function Frame({ children }: { children: ReactNode }) {
-  const { state, org, setOrgId, reload, signOut } = useUecs();
+  const { state, org, setOrgId, reload, signOut, can } = useUecs();
   const [isExpanded, setIsExpanded] = useState(false);
   const pathname = usePathname();
   const [email, setEmail] = useState("");
@@ -114,6 +114,7 @@ function Frame({ children }: { children: ReactNode }) {
   const ready = state.kind === "ready";
   const orgs = ready ? state.me.organisations : [];
   const platform = ready && state.me.platformAdmin;
+  const allowed = canOpen(pathname, can, platform);
 
   return (
     <div className="relative flex h-dvh overflow-hidden bg-canvas tracking-snug text-gray-900">
@@ -155,10 +156,29 @@ function Frame({ children }: { children: ReactNode }) {
             )}
             {ready && org?.status === "suspended" && <Notice tone="warn">This organisation is suspended. You can read everything, but nothing can be changed until Impact Driver lifts the suspension.</Notice>}
             {ready && !org && !(platform && pathname.startsWith("/uecs/admin")) && <NoOrganisation platform={platform} />}
-            {ready && (org || (platform && pathname.startsWith("/uecs/admin"))) && children}
+            {ready && (org || (platform && pathname.startsWith("/uecs/admin"))) && (allowed ? children : <NoAccess />)}
           </div>
         </main>
       </div>
+    </div>
+  );
+}
+
+/** A page the person's role does not allow, reached by typing the address. The menu already hides it. */
+function canOpen(pathname: string, can: (...p: string[]) => boolean, platform: boolean) {
+  const items = GROUPS.flatMap((g) => g.items).filter((i) => i.href !== "/uecs" && (pathname === i.href || pathname.startsWith(i.href + "/")));
+  const best = items.sort((a, b) => b.href.length - a.href.length)[0];
+  if (!best) return true;
+  if (best.platformOnly) return platform;
+  return !best.needs || can(...best.needs);
+}
+
+function NoAccess() {
+  return (
+    <div className="max-w-md space-y-3">
+      <h1 className="text-2xl font-semibold tracking-tight text-gray-900">You do not have access to this page</h1>
+      <p className="text-base text-gray-700">Your role does not include it. If you need it, ask your organisation&apos;s administrator to change your role.</p>
+      <Link href="/uecs" className="inline-flex min-h-11 items-center font-semibold underline underline-offset-2">Go to the dashboard</Link>
     </div>
   );
 }
@@ -314,6 +334,9 @@ function Header({ email, roleName, picker, onSidebarToggle, onSignOut }: { email
                 <p className="truncate text-sm font-semibold text-gray-900">{email}</p>
                 {roleName && <p className="mt-1 text-xs text-gray-700">{roleName}</p>}
               </div>
+              <Link href="/uecs/account" role="menuitem" onClick={() => setMenuOpen(false)} className="flex min-h-11 w-full items-center gap-3 px-4 text-sm font-semibold text-gray-900 transition-colors hover:bg-gray-100 active:bg-gray-200">
+                Your account and sessions
+              </Link>
               <button type="button" role="menuitem" onClick={onSignOut} className="flex min-h-11 w-full items-center gap-3 px-4 text-sm font-semibold text-red-700 transition-colors hover:bg-red-50 active:bg-red-100">
                 <LogoutIcon className="size-5" />
                 Sign out

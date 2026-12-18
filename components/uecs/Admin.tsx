@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { Alert, Button, SelectField, TextAreaField, TextField } from "@/components/ui/form";
+import { DataRequests } from "./Account";
 import { Card, FilterSelect, Loaded, Notice, PageTitle, Pill, Steps, Table, Td, useLoad } from "./kit";
 import { useUecs } from "./UecsContext";
 import { formatDate, words, type Page } from "@/lib/uecs";
@@ -28,6 +29,7 @@ export function Customers() {
           </Table>
         )}
       </Loaded>
+      <DataRequests />
     </div>
   );
 }

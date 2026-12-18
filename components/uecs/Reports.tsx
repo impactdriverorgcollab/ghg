@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Button, TextField } from "@/components/ui/form";
-import { BackLink, Card, Empty, FileButton, FilterSelect, Loaded, Notice, PageTitle, Pill, Table, Td, Tile, useLoad } from "./kit";
+import { NotificationChoices } from "./Account";
+import { BackLink, Card, Empty, FileButton, FilterSelect, Loaded, PageTitle, Pill, Table, Td, Tile, useLoad } from "./kit";
 import { useUecs } from "./UecsContext";
 import { formatDate, formatDateTime, qs, words, type Page, type Row } from "@/lib/uecs";
 
@@ -224,7 +225,7 @@ export function Notifications() {
           </ul>
         )}
       </Loaded>
-      <Notice>Each notification is also sent to your email.</Notice>
+      <NotificationChoices />
     </div>
   );
 }
