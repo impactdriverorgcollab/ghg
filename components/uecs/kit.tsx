@@ -56,7 +56,7 @@ export function Notice({ tone = "info", children }: { tone?: "info" | "warn"; ch
 }
 
 /** Fetches a file with the person's sign-in and saves it. Shows the reason if it fails. */
-export function FileButton({ path, label, variant = "secondary" }: { path: string; label: string; variant?: "primary" | "secondary" }) {
+export function FileButton({ path, label, variant = "secondary", root = false }: { path: string; label: string; variant?: "primary" | "secondary"; root?: boolean }) {
   const { api } = useUecs();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -64,7 +64,7 @@ export function FileButton({ path, label, variant = "secondary" }: { path: strin
     setBusy(true);
     setError("");
     try {
-      const { blob, name } = await api.file(path);
+      const { blob, name } = await (root ? api.root.file(path) : api.file(path));
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -650,7 +650,7 @@ export function Evidence({ entityType, entityId, files, canUpload, onChanged, ca
 // ---------------------------------------------------------------- spreadsheet import
 
 /** Check a CSV file row by row, then import it. Nothing is saved until the whole file is clean. */
-export function ImportCard({ title, hint, path, templatePath, onDone }: { title: string; hint: string; path: string; templatePath: string; onDone: () => void }) {
+export function ImportCard({ title, hint, path, templatePath, onDone, root = false }: { title: string; hint: string; path: string; templatePath: string; onDone: () => void; root?: boolean }) {
   const { api } = useUecs();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -665,7 +665,7 @@ export function ImportCard({ title, hint, path, templatePath, onDone }: { title:
       const form = new FormData();
       form.append("file", file);
       form.append("commit", String(commit));
-      const r = await api.upload<NonNullable<typeof result>>(path, form);
+      const r = await (root ? api.root.upload<NonNullable<typeof result>>(path, form) : api.upload<NonNullable<typeof result>>(path, form));
       setResult(r);
       if (r.committed) onDone();
     } catch (e) {
@@ -678,7 +678,7 @@ export function ImportCard({ title, hint, path, templatePath, onDone }: { title:
     <Card title={title} hint={hint}>
       <div className="space-y-3">
         <div className="max-w-64">
-          <FileButton path={templatePath} label="Download the template" />
+          <FileButton path={templatePath} label="Download the template" root={root} />
         </div>
         {error && <Alert>{error}</Alert>}
         <input ref={input} type="file" accept=".csv,text/csv" aria-label="CSV file" className="block min-h-11 w-full text-base text-gray-900 file:mr-3 file:min-h-11 file:rounded-lg file:border file:border-gray-500 file:bg-white file:px-4 file:font-semibold" />

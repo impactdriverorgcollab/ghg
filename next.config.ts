@@ -7,6 +7,20 @@ const nextConfig: NextConfig = {
   },
   cacheComponents: true,
   partialPrefetching: true,
+  // Every page: not to be shown inside another site, no guessing of file types, no referrer leaked, and no access to device features the app never uses.
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
+        ],
+      },
+    ];
+  },
   // The JV tool is suspended: its addresses lead to the compliance platform. Set NEXT_PUBLIC_JV_ENABLED=true to bring it back.
   async redirects() {
     if (process.env.NEXT_PUBLIC_JV_ENABLED === "true") return [];

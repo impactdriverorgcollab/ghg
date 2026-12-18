@@ -244,6 +244,8 @@ function Sidebar({ isExpanded, onToggle, onSignOut, platform, hasOrg }: { isExpa
                     <li key={item.href}>
                       <Link
                         href={item.href}
+                        // Pages load when they are opened. Pre-loading the whole menu in the background competes with the page the person is waiting for, which hurts on a slow connection.
+                        prefetch={false}
                         aria-current={active ? "page" : undefined}
                         aria-label={isExpanded ? undefined : item.name}
                         {...bind(item.name)}

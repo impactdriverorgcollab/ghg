@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { Alert, Button, SelectField, TextAreaField, TextField } from "@/components/ui/form";
 import { DataRequests } from "./Account";
-import { Card, FilterSelect, Loaded, Notice, PageTitle, Pill, Steps, Table, Td, useLoad } from "./kit";
+import { Card, FilterSelect, ImportCard, Loaded, Notice, PageTitle, Pill, Steps, Table, Td, useLoad } from "./kit";
 import { useUecs } from "./UecsContext";
 import { formatDate, words, type Page } from "@/lib/uecs";
 
@@ -179,6 +179,7 @@ export function LibraryKeeping() {
         {!addingInst && <div className="mt-4 max-w-48"><Button variant="secondary" onClick={() => setAddingInst(true)}>Add an instrument</Button></div>}
         {addingInst && <div className="mt-4"><InstrumentForm onCancel={() => setAddingInst(false)} onDone={() => { setAddingInst(false); refresh(); }} /></div>}
       </Card>
+      <ImportCard root title="Load requirements from a spreadsheet" hint="One requirement per row, each into an instrument that already exists. Every row becomes a draft, and someone other than you still has to approve it. Write the text from the published instrument and say where it came from." path="/library/import" templatePath="/library/import/template" onDone={refresh} />
       <Card title="Requirements">
         <Loaded resource={reqs} reload={reloadReqs} empty={(d) => (d.total === 0 ? "No requirements." : null)}>
           {(d) => (

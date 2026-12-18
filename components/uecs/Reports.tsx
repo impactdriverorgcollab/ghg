@@ -9,7 +9,7 @@ import { useUecs } from "./UecsContext";
 import { formatDate, formatDateTime, qs, words, type Page, type Row } from "@/lib/uecs";
 
 interface Catalogue { key: string; title: string; description: string }
-interface Run { title: string; description: string; organisation: string; generatedOn: string; columns: string[]; rows: (string | number | null)[][] }
+interface Run { title: string; description: string; organisation: string; generatedOn: string; columns: string[]; total: number; rows: (string | number | null)[][] }
 
 /** The ten reports, as a screen table with PDF and Excel downloads. */
 export function Reports() {
@@ -61,13 +61,13 @@ function ReportView({ reportKey, filters }: { reportKey: string; filters: string
     <Loaded resource={res} reload={reload} empty={(d) => (d.rows.length === 0 ? "Nothing matches these filters." : null)}>
       {(d) => (
         <div>
-          <p className="mb-2 text-sm text-gray-700">Produced on {formatDate(d.generatedOn)}. {d.rows.length} row{d.rows.length === 1 ? "" : "s"}.</p>
+          <p className="mb-2 text-sm text-gray-700">Produced on {formatDate(d.generatedOn)}. {d.total} row{d.total === 1 ? "" : "s"}.</p>
           <Table caption={d.title} head={d.columns}>
-            {d.rows.slice(0, 200).map((r, i) => (
+            {d.rows.map((r, i) => (
               <tr key={i}>{r.map((c, j) => <Td key={j} strong={j === 0}>{c === null ? "" : String(c)}</Td>)}</tr>
             ))}
           </Table>
-          {d.rows.length > 200 && <p className="mt-2 text-sm text-gray-700">The first 200 rows are shown. The downloads hold all of them.</p>}
+          {d.total > d.rows.length && <p className="mt-2 text-sm text-gray-700">The first 200 rows are shown. The downloads hold all of them.</p>}
         </div>
       )}
     </Loaded>
