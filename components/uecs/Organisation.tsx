@@ -18,6 +18,7 @@ interface OrgInfo {
   contactPhone: string | null;
   package: string;
   status: string;
+  settings: Record<string, unknown> | null;
 }
 
 /** The organisation's own details (screen: organisation settings). */
@@ -55,6 +56,7 @@ function SetupForm({ org, onSaved }: { org: OrgInfo; onSaved: () => void }) {
     contactEmail: org.contactEmail ?? "",
     contactPhone: org.contactPhone ?? "",
   });
+  const [requireMfa, setRequireMfa] = useState(org.settings?.requireMfa === true);
   const [done, setDone] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -65,7 +67,7 @@ function SetupForm({ org, onSaved }: { org: OrgInfo; onSaved: () => void }) {
     setError("");
     setDone(false);
     try {
-      await api.put("", values);
+      await api.put("", { ...values, settings: { ...(org.settings ?? {}), requireMfa } });
       setDone(true);
       onSaved();
       reload();
@@ -89,6 +91,7 @@ function SetupForm({ org, onSaved }: { org: OrgInfo; onSaved: () => void }) {
         <TextField label="Contact phone" name="contactPhone" type="tel" optional value={values.contactPhone} onChange={set("contactPhone")} />
       </div>
       <TextAreaField label="Address" name="address" optional value={values.address} onChange={set("address")} />
+      <CheckboxField label="Ask everyone in this organisation for a sign-in code (administrators are always asked)" checked={requireMfa} onChange={setRequireMfa} />
       <div className="max-w-48">
         <Button type="submit" loading={busy} loadingLabel="Saving">
           Save changes

@@ -9,8 +9,6 @@ import { ApiFailure, login } from "@/lib/api";
 import { clearSession, getToken, getUser, safeRedirect, saveSession } from "@/lib/session";
 import { http, UECS_NAME } from "@/lib/uecs";
 
-const CORE_APP_URL = process.env.NEXT_PUBLIC_CORE_APP_URL;
-const CORE_REGISTER = process.env.NEXT_PUBLIC_CORE_APP_URL ? `${process.env.NEXT_PUBLIC_CORE_APP_URL}/register` : "/register";
 
 /** Where people come in. The account is the same one used across Impact Driver. */
 export function UecsSignIn() {
@@ -62,11 +60,9 @@ export function UecsSignIn() {
           onChange={(e) => setPassword(e.target.value)}
           error={errors.password}
           labelAside={
-            CORE_APP_URL ? (
-              <a href={`${CORE_APP_URL}/forgot-password`} className="inline-flex min-h-11 items-center text-sm text-primary-600 underline underline-offset-2 hover:text-primary-900">
-                Forgot password?
-              </a>
-            ) : undefined
+            <Link href="/uecs/forgot-password" className="inline-flex min-h-11 items-center text-sm text-primary-600 underline underline-offset-2 hover:text-primary-900">
+              Forgot password?
+            </Link>
           }
         />
         <CheckboxField label="Keep me signed in on this device" checked={remember} onChange={setRemember} disabled={pending} />
@@ -78,7 +74,7 @@ export function UecsSignIn() {
         By signing in you agree to the <Link href="/uecs/terms" className="font-semibold underline underline-offset-2">terms</Link> and accept the <Link href="/uecs/privacy" className="font-semibold underline underline-offset-2">privacy notice</Link>.
       </p>
       <p className="mx-auto mt-3 max-w-md text-center text-sm text-gray-800">
-        New here? <a href={CORE_REGISTER} className="font-semibold underline underline-offset-2">Create an account</a>, then sign in. If your company already uses this system, ask its administrator for an invitation.
+        New here? <Link href={`/uecs/sign-up${asked ? `?redirect=${encodeURIComponent(asked)}` : ""}`} className="font-semibold underline underline-offset-2">Create an account</Link>. If your company already uses this system, ask its administrator for an invitation.
       </p>
     </SignInShell>
   );
@@ -183,7 +179,7 @@ export function UecsJoin() {
                 Sign in to accept
               </Link>
               <p className="text-center text-sm text-gray-800">
-                No account yet? <a href={CORE_REGISTER} className="font-semibold underline underline-offset-2">Create one with {phase.look.email}</a>, then come back to this link.
+                No account yet? <Link href={`/uecs/sign-up?email=${encodeURIComponent(phase.look.email)}&redirect=${encodeURIComponent(here)}`} className="font-semibold underline underline-offset-2">Create one with {phase.look.email}</Link>.
               </p>
             </div>
           )}

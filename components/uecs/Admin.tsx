@@ -30,7 +30,43 @@ export function Customers() {
         )}
       </Loaded>
       <DataRequests />
+      <MfaReset />
     </div>
+  );
+}
+
+/** A person lost their phone and their recovery codes. Staff reset the code after checking who is asking. */
+function MfaReset() {
+  const { api } = useUecs();
+  const [email, setEmail] = useState("");
+  const [reason, setReason] = useState("");
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  async function go(e: FormEvent) {
+    e.preventDefault();
+    setMessage("");
+    setError("");
+    try {
+      await api.root.post("/admin/mfa/reset", { email, reason });
+      setMessage(`The sign-in code for ${email} was reset. They will set it up again at their next sign-in.`);
+      setEmail("");
+      setReason("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong. Try again.");
+    }
+  }
+  return (
+    <Card title="Reset a sign-in code" hint="Only after you have checked, by another route, that the person asking is who they say. It is recorded in the history.">
+      <form onSubmit={go} noValidate className="space-y-3">
+        {error && <Alert>{error}</Alert>}
+        {message && <Alert tone="success">{message}</Alert>}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <TextField label="Their email address" name="mfaEmail" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+          <TextField label="How you checked" name="mfaReason" value={reason} onChange={(e) => setReason(e.target.value)} />
+        </div>
+        <div className="max-w-48"><Button type="submit">Reset the code</Button></div>
+      </form>
+    </Card>
   );
 }
 

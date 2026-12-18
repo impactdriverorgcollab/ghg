@@ -11,6 +11,7 @@ import { useRailTip } from "@/components/ui/RailTip";
 import { getUser } from "@/lib/session";
 import { UECS_NAME } from "@/lib/uecs";
 import { Notice } from "./kit";
+import { MfaGate } from "./Mfa";
 import { UecsProvider, useUecs } from "./UecsContext";
 
 interface NavItem {
@@ -22,7 +23,7 @@ interface NavItem {
   platformOnly?: boolean;
 }
 
-const PUBLIC_PATHS = ["/uecs/sign-in", "/uecs/join", "/uecs/terms", "/uecs/privacy"];
+const PUBLIC_PATHS = ["/uecs/sign-in", "/uecs/sign-up", "/uecs/forgot-password", "/uecs/join", "/uecs/terms", "/uecs/privacy"];
 
 const GROUPS: { label: string; items: NavItem[] }[] = [
   {
@@ -97,6 +98,12 @@ const initials = (text: string) =>
     .toUpperCase() || "?";
 
 function Frame({ children }: { children: ReactNode }) {
+  const gate = useUecs().state;
+  if (gate.kind === "mfa") return <MfaGate status={gate.status} />;
+  return <FrameInner>{children}</FrameInner>;
+}
+
+function FrameInner({ children }: { children: ReactNode }) {
   const { state, org, setOrgId, reload, signOut, can } = useUecs();
   const [isExpanded, setIsExpanded] = useState(false);
   const pathname = usePathname();

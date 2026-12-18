@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { Alert, Button, CheckboxField, TextAreaField } from "@/components/ui/form";
+import { MfaCard } from "./Mfa";
 import { Card, FileButton, Loaded, PageTitle, Pill, Table, Td, useLoad } from "./kit";
 import { useUecs } from "./UecsContext";
 import { formatDateTime, UECS_NAME } from "@/lib/uecs";
@@ -40,6 +41,7 @@ export function Account() {
     <div className="space-y-4">
       <PageTitle title="Your account">Where you are signed in. If you do not recognise a session, end it, then change your password.</PageTitle>
       {error && <Alert>{error}</Alert>}
+      <MfaCard />
       <Card title="Sessions">
         <Loaded resource={res} reload={reload} empty={(d) => (d.length === 0 ? "No active sessions." : null)}>
           {(rows) => (

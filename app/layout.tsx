@@ -12,11 +12,10 @@ const poppins = Poppins({
 
 export const metadata: Metadata = {
   title: {
-    default: "JV Tool | Impact Driver and Uptonville",
-    template: "%s | JV Tool",
+    default: "Environmental Compliance | Impact Driver",
+    template: "%s | Environmental Compliance",
   },
-  description:
-    "Submit project data, have it validated by Uptonville experts, and receive a report aligned to NUPRC requirements.",
+  description: "Track the regulatory requirements, obligations, permits, evidence and corrective actions of an upstream oil and gas operator.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

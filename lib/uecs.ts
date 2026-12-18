@@ -56,6 +56,17 @@ export async function fetchFile(token: string, path: string) {
   return { blob: await res.blob(), name: /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") ?? "")?.[1] ?? "file" };
 }
 
+/** Asks for a password reset email. The answer is the same whether or not the address has an account, so the form cannot be used to find out who does. */
+export async function requestPasswordReset(email: string) {
+  try {
+    const res = await fetch(`${API}/auth/forgot-password`, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ email }) });
+    if (res.status === 429) throw new UecsFailure("Too many attempts. Wait a minute, then try again.", 429);
+  } catch (e) {
+    if (e instanceof UecsFailure) throw e;
+    throw new UecsFailure(NETWORK, 0);
+  }
+}
+
 export const http = {
   get: <T,>(t: string, path: string) => call<T>(t, path),
   post: <T,>(t: string, path: string, body?: unknown) => call<T>(t, path, { method: "POST", body: JSON.stringify(body ?? {}) }),

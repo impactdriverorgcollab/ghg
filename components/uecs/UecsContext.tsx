@@ -5,7 +5,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { clearSession, getToken } from "@/lib/session";
 import { fetchFile, http, type EntityMeta, type Me, type MyOrg } from "@/lib/uecs";
 
-type State = { kind: "loading" } | { kind: "error"; message: string } | { kind: "ready"; me: Me; entities: EntityMeta[] };
+export interface MfaStatus { required: boolean; enrolled: boolean; verified: boolean; pending: boolean; canTurnOff: boolean; recoveryCodesLeft: number }
+type State = { kind: "loading" } | { kind: "error"; message: string } | { kind: "mfa"; status: MfaStatus } | { kind: "ready"; me: Me; entities: EntityMeta[] };
 
 /** Calls that are already about the chosen organisation, so a screen never has to build the address itself. */
 export interface OrgApi {
@@ -73,11 +74,18 @@ export function UecsProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
     (async () => {
       try {
+        // The code step comes first: until it is done for this sign-in, nothing else will answer.
+        const mfa = await http.get<MfaStatus>(t, "/mfa/status");
+        if (mfa.pending) {
+          if (!cancelled) setState({ kind: "mfa", status: mfa });
+          return;
+        }
         const [me, meta] = await Promise.all([http.get<Me>(t, "/me"), http.get<{ entities: EntityMeta[] }>(t, "/meta")]);
         if (!cancelled) setState({ kind: "ready", me, entities: meta.entities });
       } catch (e) {
         if (cancelled) return;
         if (e instanceof Error && "status" in e && (e as { status: number }).status === 401) return signOut();
+        if (e instanceof Error && "status" in e && (e as { status: number }).status === 403 && /sign-in code/i.test(e.message)) return setAttempt((n) => n + 1);
         setState({ kind: "error", message: e instanceof Error ? e.message : "Something went wrong. Try again." });
       }
     })();
