@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Alert, Button, CheckboxField, SelectField, TextAreaField, TextField } from "@/components/ui/form";
 import { DataCard } from "./Account";
+import { OnboardingToggle } from "./Onboarding";
 import { Card, Facts, Loaded, Notice, PageTitle, Pill, Table, Td, useLoad } from "./kit";
 import { useUecs } from "./UecsContext";
 import { formatDate, UecsFailure, words } from "@/lib/uecs";
@@ -37,6 +38,7 @@ export function Setup() {
             <Card title="Company details">
               <SetupForm org={o} onSaved={load} />
             </Card>
+            <OnboardingToggle />
             <DataCard />
           </div>
         )}
@@ -101,9 +103,9 @@ function SetupForm({ org, onSaved }: { org: OrgInfo; onSaved: () => void }) {
   );
 }
 
-interface Member { id: string; userId: string; email: string; fullName: string | null; jobTitle: string | null; status: string; roleId: string; roleName: string; department: string | null }
+interface Member { id: string; userId: string; email: string; fullName: string | null; jobTitle: string | null; status: string; roleId: string; roleName: string; roleKey: string; department: string | null; accessEndsOn: string | null }
 interface Role { id: string; key: string; name: string; description: string | null; permissions: string[]; isSystem: boolean; members: number }
-interface Invite { id: string; email: string; fullName: string | null; roleName: string; expiresAt: string; status: string }
+interface Invite { id: string; email: string; fullName: string | null; roleName: string; accessDays: number | null; expiresAt: string; status: string }
 
 /** People, their roles, and invitations (screen: user and role administration). */
 export function People() {
@@ -145,7 +147,7 @@ export function People() {
               <ul className="divide-y divide-gray-200">
                 {open.map((i) => (
                   <li key={i.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-base text-gray-900">
-                    <span>{i.email}, {i.roleName}. Expires {formatDate(i.expiresAt)}.</span>
+                    <span>{i.email}, {i.roleName}{i.accessDays ? `, access for ${i.accessDays} days` : ""}. Link works until {formatDate(i.expiresAt)}.</span>
                     {can("users.manage") && (
                       <span className="flex gap-2">
                         <button type="button" className="min-h-11 rounded-lg px-3 font-semibold underline underline-offset-2 hover:bg-gray-100" onClick={async () => { await api.post(`/invitations/${i.id}/resend`); reloadI(); }}>Send again</button>
@@ -167,7 +169,7 @@ export function People() {
 function MemberRow({ m, roles, onChanged }: { m: Member; roles: Role[]; onChanged: () => void }) {
   const { api, can } = useUecs();
   const [error, setError] = useState("");
-  async function change(body: Record<string, string>) {
+  async function change(body: Record<string, string | null>) {
     setError("");
     try {
       await api.put(`/members/${m.id}`, body);
@@ -193,6 +195,7 @@ function MemberRow({ m, roles, onChanged }: { m: Member; roles: Role[]; onChange
         ) : m.roleName}
       </Td>
       <Td>
+        <AccessEnd m={m} edit={edit} onChange={change} />
         {edit ? (
           <button type="button" onClick={() => change({ status: m.status === "active" ? "disabled" : "active" })} className="min-h-11 rounded-lg px-3 font-semibold underline underline-offset-2 hover:bg-gray-100">
             {m.status === "active" ? "Active. Turn off access" : "Switched off. Turn on"}
@@ -203,20 +206,54 @@ function MemberRow({ m, roles, onChanged }: { m: Member; roles: Role[]; onChange
   );
 }
 
+/** The last day of access for an outside person. Shown for everyone who has one, and editable by those who manage people. */
+function AccessEnd({ m, edit, onChange }: { m: Member; edit: boolean; onChange: (body: Record<string, string | null>) => Promise<void> }) {
+  const [open, setOpen] = useState(false);
+  const [day, setDay] = useState(m.accessEndsOn ?? "");
+  if (!m.accessEndsOn && !edit) return null;
+  return (
+    <div className="mb-1 text-sm text-gray-800">
+      {m.accessEndsOn ? <p>{m.status === "disabled" ? "Access ended" : "Access ends"} on {formatDate(m.accessEndsOn)}.</p> : <p className="text-gray-700">No end date.</p>}
+      {edit && !open && (
+        <button type="button" onClick={() => setOpen(true)} className="min-h-11 rounded-lg px-1 font-semibold underline underline-offset-2 hover:bg-gray-100">
+          {m.accessEndsOn ? "Change the end date" : "Set an end date"}
+        </button>
+      )}
+      {edit && open && (
+        <div className="mt-1 flex flex-wrap items-end gap-2">
+          <label className="text-sm text-gray-700">
+            Last day
+            <input type="date" value={day} onChange={(e) => setDay(e.target.value)} className="mt-1 block h-11 rounded-lg border border-gray-500 bg-white px-3 text-base text-gray-900" />
+          </label>
+          <button type="button" onClick={async () => { await onChange({ accessEndsOn: day || null, ...(m.status === "disabled" && day ? { status: "active" } : {}) }); setOpen(false); }} className="min-h-11 rounded-lg border border-gray-500 bg-white px-4 font-semibold text-gray-900 hover:bg-gray-100">Save</button>
+          {m.accessEndsOn && <button type="button" onClick={async () => { await onChange({ accessEndsOn: null }); setOpen(false); }} className="min-h-11 rounded-lg px-3 font-semibold underline underline-offset-2 hover:bg-gray-100">Remove the end date</button>}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function InviteForm({ roles, onDone, onCancel }: { roles: Role[]; onDone: (path?: string) => void; onCancel: () => void }) {
   const { api } = useUecs();
   const [email, setEmail] = useState("");
   const [fullName, setFullName] = useState("");
   const [roleId, setRoleId] = useState("");
+  const [days, setDays] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const chooseRole = (id: string) => {
+    setRoleId(id);
+    // Outside people usually need access for a while, not for ever, so suggest it.
+    const key = roles.find((r) => r.id === id)?.key ?? "";
+    if (/consultant|auditor/.test(key) && !days) setDays("90");
+  };
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (busy) return;
     setBusy(true);
     setError("");
     try {
-      const r = await api.post<{ invitationPath?: string }>("/invitations", { email, fullName, roleId });
+      const r = await api.post<{ invitationPath?: string }>("/invitations", { email, fullName, roleId, accessDays: days ? Number(days) : null });
       onDone(r.invitationPath ? `${window.location.origin}${r.invitationPath}` : undefined);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong. Try again.");
@@ -229,9 +266,13 @@ function InviteForm({ roles, onDone, onCancel }: { roles: Role[]; onDone: (path?
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <TextField label="Email address" name="email" type="email" inputMode="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} />
         <TextField label="Name" name="fullName" optional value={fullName} onChange={(e) => setFullName(e.target.value)} />
-        <SelectField label="Role" name="roleId" value={roleId} onChange={(e) => setRoleId(e.target.value)}>
+        <SelectField label="Role" name="roleId" value={roleId} onChange={(e) => chooseRole(e.target.value)}>
           <option value="">Choose a role</option>
           {roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+        </SelectField>
+        <SelectField label="How long should access last?" name="accessDays" optional value={days} onChange={(e) => setDays(e.target.value)}>
+          <option value="">No end date</option>
+          {[30, 90, 180, 365].map((d) => <option key={d} value={d}>{d} days from when they accept</option>)}
         </SelectField>
       </div>
       <div className="flex flex-wrap gap-3">

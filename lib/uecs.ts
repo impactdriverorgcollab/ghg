@@ -87,6 +87,8 @@ export interface MyOrg {
   role_key: string;
   role_name: string;
   permissions: string[];
+  /** The last day of access, for an outside person with time-limited access. */
+  access_ends_on?: string | null;
 }
 export interface Me {
   userId: string;

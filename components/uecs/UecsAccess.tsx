@@ -80,7 +80,7 @@ export function UecsSignIn() {
   );
 }
 
-type Look = { organisation: string; email: string; fullName: string | null; roleName: string; expiresAt: string };
+type Look = { organisation: string; email: string; fullName: string | null; roleName: string; accessDays: number | null; expiresAt: string };
 type Phase = { kind: "loading" } | { kind: "bad"; message: string } | { kind: "ready"; look: Look; signedInAs: string | null };
 
 /** The page an invitation email links to. */
@@ -148,7 +148,7 @@ export function UecsJoin() {
       {phase.kind === "ready" && (
         <div className="mt-4 space-y-4">
           <p className="text-center text-base text-gray-900">
-            You have been invited to <span className="font-semibold">{phase.look.organisation}</span> as <span className="font-semibold">{phase.look.roleName}</span>. The invitation is for <span className="break-all font-semibold">{phase.look.email}</span>.
+            You have been invited to <span className="font-semibold">{phase.look.organisation}</span> as <span className="font-semibold">{phase.look.roleName}</span>. The invitation is for <span className="break-all font-semibold">{phase.look.email}</span>.{phase.look.accessDays ? ` Your access lasts ${phase.look.accessDays} days from the day you accept.` : ""}
           </p>
           {error && <Alert>{error}</Alert>}
           {phase.signedInAs && phase.signedInAs.toLowerCase() === phase.look.email.toLowerCase() ? (

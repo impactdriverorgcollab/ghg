@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { OnboardingCard } from "./Onboarding";
 import { Card, Empty, Loaded, Notice, PageTitle, Pill, Section, Table, Td, Tile, useLoad } from "./kit";
 import { useUecs } from "./UecsContext";
 import { formatDate, type Page } from "@/lib/uecs";
@@ -40,13 +41,20 @@ export function Dashboard() {
   const { can, org } = useUecs();
   const [view, setView] = useState<"management" | "manager">(can("dashboard.view") && !can("obligations.review") ? "management" : can("obligations.review", "obligations.manage") ? "manager" : "management");
   const dashboards = can("dashboard.view");
-  if (!dashboards) return <MyWork />;
+  if (!dashboards)
+    return (
+      <>
+        <OnboardingCard />
+        <MyWork />
+      </>
+    );
   const manager = can("obligations.review", "obligations.manage");
   return (
     <div>
       <PageTitle title={org?.name ?? "Dashboard"} eyebrow="Compliance at a glance">
         Every number here is counted from the registers when you open the page.
       </PageTitle>
+      <OnboardingCard />
       {manager && (
         <div role="tablist" aria-label="Dashboard view" className="mb-5 flex gap-2">
           {(["manager", "management"] as const).map((v) => (

@@ -9,7 +9,7 @@ import {
 } from "@/components/ui/icons";
 import { useRailTip } from "@/components/ui/RailTip";
 import { getUser } from "@/lib/session";
-import { UECS_NAME } from "@/lib/uecs";
+import { formatDate, UECS_NAME } from "@/lib/uecs";
 import { Notice } from "./kit";
 import { MfaGate } from "./Mfa";
 import { UecsProvider, useUecs } from "./UecsContext";
@@ -161,6 +161,7 @@ function FrameInner({ children }: { children: ReactNode }) {
                 </div>
               </div>
             )}
+            {ready && org?.access_ends_on && <Notice tone="warn">Your access to {org.name} ends on {formatDate(org.access_ends_on)}. Ask an administrator if you need more time.</Notice>}
             {ready && org?.status === "suspended" && <Notice tone="warn">This organisation is suspended. You can read everything, but nothing can be changed until Impact Driver lifts the suspension.</Notice>}
             {ready && !org && !(platform && pathname.startsWith("/uecs/admin")) && <NoOrganisation platform={platform} />}
             {ready && (org || (platform && pathname.startsWith("/uecs/admin"))) && (allowed ? children : <NoAccess />)}
