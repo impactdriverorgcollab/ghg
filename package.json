@@ -7,7 +7,10 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "vitest run"
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "check": "npm run typecheck && eslint --cache app components lib tests && vitest run",
+    "prepare": "node scripts/install-hooks.mjs"
   },
   "dependencies": {
     "next": "16.4.3",

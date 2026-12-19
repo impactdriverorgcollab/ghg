@@ -1,0 +1,4 @@
+#!/bin/sh
+# Runs before every push. All three must pass: the types, the code style, and the tests. Run the same thing by hand with: npm run check
+# (To skip it once, for an emergency only: git push --no-verify)
+exec npm run check

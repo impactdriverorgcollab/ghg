@@ -42,3 +42,4 @@ next-env.d.ts
 
 # keep the example file in version control
 !.env.local.example
+.eslintcache

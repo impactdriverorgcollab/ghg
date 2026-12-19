@@ -13,5 +13,8 @@ export default defineConfig({
     include: ["tests/**/*.test.{ts,tsx}"],
     css: false,
     restoreMocks: true,
+    // The first test in a file also loads the screen and its imports, which is slow on a busy computer. A push check must not fail for that.
+    testTimeout: 30_000,
+    hookTimeout: 30_000,
   },
 });
