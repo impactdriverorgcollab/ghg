@@ -93,18 +93,36 @@ export function FileButton({ path, label, variant = "secondary", root = false }:
   );
 }
 
-export function Table({ caption, head, children }: { caption: string; head: string[]; children: ReactNode }) {
+export interface HeadCell {
+  label: string;
+  /** Set when the column can be sorted: how it is sorted now. */
+  sort?: "ascending" | "descending" | "none";
+  onSort?: () => void;
+}
+
+export function Table({ caption, head, children }: { caption: string; head: (string | HeadCell)[]; children: ReactNode }) {
   return (
     <div tabIndex={0} className="overflow-x-auto rounded-lg bg-white focus-visible:outline-2 focus-visible:outline-primary-700">
       <table className="w-full min-w-2xl text-left text-base">
         <caption className="sr-only">{caption}</caption>
         <thead>
           <tr className="border-b border-gray-200 text-sm text-gray-700">
-            {head.map((h) => (
-              <th key={h} scope="col" className="px-4 py-3 font-normal">
-                {h}
-              </th>
-            ))}
+            {head.map((h, i) => {
+              const cell = typeof h === "string" ? { label: h } : h;
+              return (
+                <th key={i} scope="col" aria-sort={cell.onSort ? (cell.sort ?? "none") : undefined} className="px-4 py-3 font-normal">
+                  {cell.onSort ? (
+                    <button type="button" onClick={cell.onSort} className="-mx-2 inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm text-gray-700 hover:bg-gray-100 hover:text-gray-900">
+                      {cell.label}
+                      <span aria-hidden="true" className="w-3 text-xs">{cell.sort === "ascending" ? "▲" : cell.sort === "descending" ? "▼" : ""}</span>
+                      <span className="sr-only">{cell.sort === "ascending" ? ", sorted ascending. Select to sort descending" : cell.sort === "descending" ? ", sorted descending. Select to sort ascending" : ", not sorted. Select to sort"}</span>
+                    </button>
+                  ) : (
+                    cell.label
+                  )}
+                </th>
+              );
+            })}
           </tr>
         </thead>
         <tbody className="divide-y divide-gray-200">{children}</tbody>
@@ -338,12 +356,13 @@ export function Register({ entity, title, intro, detailHref, canWrite, extraFilt
   const [q, setQ] = useState("");
   const [filters, setFilters] = useState<Record<string, string>>({});
   const [offset, setOffset] = useState(0);
+  const [sort, setSort] = useState<{ key: string; dir: "asc" | "desc" } | null>(null);
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<Row | null>(null);
   const [importing, setImporting] = useState(false);
   const limit = 50;
   const writable = canWrite ?? can(...(def?.canWriteWith ?? []));
-  const query = new URLSearchParams({ limit: String(limit), offset: String(offset), ...(q ? { q } : {}), ...Object.fromEntries(Object.entries({ ...filters, ...extraFilters }).filter(([, v]) => v)) }).toString();
+  const query = new URLSearchParams({ limit: String(limit), offset: String(offset), ...(q ? { q } : {}), ...(sort ? { sort: sort.key, dir: sort.dir } : {}), ...Object.fromEntries(Object.entries({ ...filters, ...extraFilters }).filter(([, v]) => v)) }).toString();
   const [res, reload] = useLoad(() => api.get<Page>(`/r/${entity}?${query}`), [entity, query]);
   if (state.kind !== "ready" || !def) return null;
   const shown = def.fields.filter((f) => (columns ? columns.includes(f.key) : f.list));
@@ -419,7 +438,13 @@ export function Register({ entity, title, intro, detailHref, canWrite, extraFilt
       <Loaded resource={res} reload={reload} empty={(d) => (d.total === 0 ? <>{q || Object.values(filters).some(Boolean) ? "Nothing matches that search." : `No ${def.plural.toLowerCase()} yet.${writable ? ` Use "Add ${def.label.toLowerCase()}" to create the first one.` : ""}`}</> : null)}>
         {(page) => (
           <>
-            <Table caption={def.plural} head={[...shown.map((f) => f.label), ...(writable && !detailHref ? [""] : [])]}>
+            <Table
+              caption={def.plural}
+              head={[
+                ...shown.map((f): HeadCell => (def.sortable?.includes(f.key) ? { label: f.label, sort: sort?.key === f.key ? (sort.dir === "asc" ? "ascending" : "descending") : "none", onSort: () => { setSort(sort?.key === f.key && sort.dir === "asc" ? { key: f.key, dir: "desc" } : { key: f.key, dir: "asc" }); setOffset(0); } } : { label: f.label })),
+                ...(writable && !detailHref ? [""] : []),
+              ]}
+            >
               {page.rows.map((r) => (
                 <tr key={r.id}>
                   {shown.map((f, i) => {

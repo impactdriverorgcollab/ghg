@@ -174,7 +174,7 @@ function FrameInner({ children }: { children: ReactNode }) {
 }
 
 /** A page the person's role does not allow, reached by typing the address. The menu already hides it. */
-function canOpen(pathname: string, can: (...p: string[]) => boolean, platform: boolean) {
+export function canOpen(pathname: string, can: (...p: string[]) => boolean, platform: boolean) {
   const items = GROUPS.flatMap((g) => g.items).filter((i) => i.href !== "/uecs" && (pathname === i.href || pathname.startsWith(i.href + "/")));
   const best = items.sort((a, b) => b.href.length - a.href.length)[0];
   if (!best) return true;

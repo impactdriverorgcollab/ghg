@@ -4,12 +4,13 @@ import Link from "next/link";
 import { useState } from "react";
 import { Button, TextField } from "@/components/ui/form";
 import { NotificationChoices } from "./Account";
-import { BackLink, Card, Empty, FileButton, FilterSelect, Loaded, PageTitle, Pill, Table, Td, Tile, useLoad } from "./kit";
+import { BackLink, Card, Empty, FileButton, FilterSelect, Loaded, Pager, PageTitle, Pill, Table, Td, Tile, useLoad } from "./kit";
 import { useUecs } from "./UecsContext";
 import { formatDate, formatDateTime, qs, words, type Page, type Row } from "@/lib/uecs";
 
 interface Catalogue { key: string; title: string; description: string }
-interface Run { title: string; description: string; organisation: string; generatedOn: string; columns: string[]; total: number; rows: (string | number | null)[][] }
+interface Run { title: string; description: string; organisation: string; generatedOn: string; columns: string[]; total: number; offset: number; rows: (string | number | null)[][] }
+const SCREEN_PAGE = 100;
 
 /** The ten reports, as a screen table with PDF and Excel downloads. */
 export function Reports() {
@@ -56,7 +57,8 @@ export function Reports() {
 
 function ReportView({ reportKey, filters }: { reportKey: string; filters: string }) {
   const { api } = useUecs();
-  const [res, reload] = useLoad(() => api.get<Run>(`/reports/${reportKey}${filters}`), [reportKey, filters]);
+  const [offset, setOffset] = useState(0);
+  const [res, reload] = useLoad(() => api.get<Run>(`/reports/${reportKey}${filters}${filters ? "&" : "?"}offset=${offset}`), [reportKey, filters, offset]);
   return (
     <Loaded resource={res} reload={reload} empty={(d) => (d.rows.length === 0 ? "Nothing matches these filters." : null)}>
       {(d) => (
@@ -67,7 +69,8 @@ function ReportView({ reportKey, filters }: { reportKey: string; filters: string
               <tr key={i}>{r.map((c, j) => <Td key={j} strong={j === 0}>{c === null ? "" : String(c)}</Td>)}</tr>
             ))}
           </Table>
-          {d.total > d.rows.length && <p className="mt-2 text-sm text-gray-700">The first 200 rows are shown. The downloads hold all of them.</p>}
+          <Pager total={d.total} limit={SCREEN_PAGE} offset={d.offset} onChange={setOffset} />
+          {d.total > SCREEN_PAGE && <p className="mt-2 text-sm text-gray-700">The downloads hold all {d.total} rows.</p>}
         </div>
       )}
     </Loaded>
@@ -154,17 +157,20 @@ export function AssetDashboard({ id }: { id: string }) {
   );
 }
 
+const PAGE = 50;
 interface AuditRow { id: string; at: string; action: string; entityType: string; entityId: string | null; actor: string; detail: Record<string, unknown> }
 
 /** The record of who did what and when. It cannot be edited or removed. */
 export function History() {
   const { api } = useUecs();
-  const [res, reload] = useLoad(() => api.get<AuditRow[]>("/audit?limit=200"), []);
+  const [offset, setOffset] = useState(0);
+  const [res, reload] = useLoad(() => api.get<{ rows: AuditRow[]; total: number }>(`/history?limit=${PAGE}&offset=${offset}`), [offset]);
   return (
     <div>
       <PageTitle title="History">Every change in your organisation, newest first. This record cannot be changed or deleted.</PageTitle>
-      <Loaded resource={res} reload={reload} empty={(d) => (d.length === 0 ? "Nothing has happened yet." : null)}>
-        {(rows) => (
+      <Loaded resource={res} reload={reload} empty={(d) => (d.total === 0 ? "Nothing has happened yet." : null)}>
+        {({ rows, total }) => (
+          <>
           <Table caption="History" head={["When", "Who", "What happened", "Record"]}>
             {rows.map((r) => (
               <tr key={r.id}>
@@ -175,17 +181,21 @@ export function History() {
               </tr>
             ))}
           </Table>
+          <Pager total={total} limit={PAGE} offset={offset} onChange={setOffset} />
+          </>
         )}
       </Loaded>
     </div>
   );
 }
 
+const NOTE_PAGE = 30;
 interface Note { id: string; kind: string; title: string; body: string; path: string | null; createdAt: string; read: boolean; orgName: string | null }
 
 export function Notifications() {
   const { api } = useUecs();
-  const [res, reload] = useLoad(() => api.root.get<{ items: Note[]; unread: number }>("/notifications"), []);
+  const [offset, setOffset] = useState(0);
+  const [res, reload] = useLoad(() => api.root.get<{ items: Note[]; unread: number; total: number }>(`/notifications?limit=${NOTE_PAGE}&offset=${offset}`), [offset]);
   const [busy, setBusy] = useState(false);
   async function markAll() {
     setBusy(true);
@@ -208,8 +218,9 @@ export function Notifications() {
       <PageTitle title="Notifications" action={<div className="w-full sm:w-48"><Button variant="secondary" onClick={markAll} loading={busy} loadingLabel="Saving">Mark all as read</Button></div>}>
         Deadlines, reviews waiting for you, and changes to things you own.
       </PageTitle>
-      <Loaded resource={res} reload={reload} empty={(d) => (d.items.length === 0 ? "No notifications." : null)}>
+      <Loaded resource={res} reload={reload} empty={(d) => (d.total === 0 ? "No notifications." : null)}>
         {(d) => (
+          <>
           <ul className="divide-y divide-gray-200 overflow-hidden rounded-lg bg-white">
             {d.items.map((n) => (
               <li key={n.id} className="p-4">
@@ -223,6 +234,8 @@ export function Notifications() {
               </li>
             ))}
           </ul>
+          <Pager total={d.total} limit={NOTE_PAGE} offset={offset} onChange={setOffset} />
+          </>
         )}
       </Loaded>
       <NotificationChoices />

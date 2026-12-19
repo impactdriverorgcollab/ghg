@@ -119,6 +119,8 @@ export interface EntityMeta {
   labelField: string;
   fields: FieldMeta[];
   canWriteWith: string[];
+  /** The fields a list can be sorted by. */
+  sortable?: string[];
 }
 // A register row. Its fields are described by the server at run time (see EntityMeta), so their types are not known here.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
