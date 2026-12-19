@@ -32,7 +32,7 @@ const DECISIONS = [
 const f = (key: string, label: string, type: FieldMeta["type"], extra: Partial<FieldMeta> = {}): FieldMeta => ({ key, label, type, required: false, list: false, filter: false, readOnly: false, ...extra });
 
 export function Applicability() {
-  const { api } = useUecs();
+  const { api, can } = useUecs();
   const params = useSearchParams();
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("");
@@ -44,7 +44,7 @@ export function Applicability() {
   const [res, reload] = useLoad(() => api.get<Page<Assessment>>(`/applicability?${query}`), [query]);
   return (
     <div>
-      <PageTitle title="Applicability register">
+      <PageTitle title="Applicability register" action={can("applicability.assess") ? <Link href="/uecs/applicability/suggestions" className="flex h-12 w-full items-center justify-center rounded-lg border border-gray-500 bg-white px-4 text-base font-semibold text-gray-900 hover:bg-gray-100 sm:w-auto">See suggested decisions</Link> : undefined}>
         For each requirement: does it apply to your assets, and why. A second person reviews each decision. An approved decision that applies can create an obligation.
       </PageTitle>
       <div className="mb-3 flex flex-wrap items-center gap-2">
