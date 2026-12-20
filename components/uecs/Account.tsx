@@ -283,6 +283,8 @@ export function UecsPrivacy() {
       <P>Connections are encrypted. Uploaded files are scanned for viruses and stored encrypted. Each company&apos;s records are separated in the database itself, not only in the screens. Every change is recorded in the history.</P>
       <H>Your rights</H>
       <P>A company administrator can download a full copy of the company&apos;s data and can ask for it to be deleted. Some regulatory records may have to be kept for a period set by law, so each deletion request is handled with the company by Impact Driver. To ask about your personal details, write to em.platform@impactdriver.org.</P>
+      <H>The map</H>
+      <P>The map screen loads its background pictures from a map provider. To do that, your browser tells the provider which area you are looking at. Your company&apos;s records, and the names of your places, are not sent to the provider.</P>
       <H>Email</H>
       <P>Notices are also sent by email from em.platform@impactdriver.org. Each person can choose which kinds of notice they receive, in the Notifications screen.</P>
     </LegalPage>

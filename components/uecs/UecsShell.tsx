@@ -32,6 +32,7 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
       { name: "Dashboard", href: "/uecs", icon: HomeIcon },
       { name: "Compliance calendar", href: "/uecs/calendar", icon: ClipboardCheckIcon },
       { name: "Trends", href: "/uecs/trends", icon: ChartBarIcon, needs: ["dashboard.view"] },
+      { name: "Map", href: "/uecs/map", icon: BuildingIcon, needs: ["view.all"] },
     ],
   },
   {
