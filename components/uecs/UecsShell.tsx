@@ -163,6 +163,7 @@ function FrameInner({ children }: { children: ReactNode }) {
                 </div>
               </div>
             )}
+            {ready && state.codeReminder && <Notice tone="warn">Set up your sign-in code. Next time you sign in you will be asked for a 6 digit code from an authenticator app. <Link href="/uecs/account" className="font-semibold underline underline-offset-2">Set it up now</Link></Notice>}
             {ready && org?.access_ends_on && <Notice tone="warn">Your access to {org.name} ends on {formatDate(org.access_ends_on)}. Ask an administrator if you need more time.</Notice>}
             {ready && org?.status === "suspended" && <Notice tone="warn">This organisation is suspended. You can read everything, but nothing can be changed until Impact Driver lifts the suspension.</Notice>}
             {ready && !org && !(platform && pathname.startsWith("/uecs/admin")) && <NoOrganisation platform={platform} />}

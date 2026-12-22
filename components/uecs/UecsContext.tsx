@@ -5,8 +5,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { clearSession, getToken } from "@/lib/session";
 import { fetchFile, http, type EntityMeta, type Me, type MyOrg } from "@/lib/uecs";
 
-export interface MfaStatus { required: boolean; enrolled: boolean; verified: boolean; pending: boolean; canTurnOff: boolean; recoveryCodesLeft: number }
-type State = { kind: "loading" } | { kind: "error"; message: string } | { kind: "mfa"; status: MfaStatus } | { kind: "ready"; me: Me; entities: EntityMeta[] };
+export interface MfaStatus { required: boolean; enrolled: boolean; verified: boolean; pending: boolean; canTurnOff: boolean; recoveryCodesLeft: number; firstPass?: boolean }
+type State = { kind: "loading" } | { kind: "error"; message: string } | { kind: "mfa"; status: MfaStatus } | { kind: "ready"; me: Me; entities: EntityMeta[]; codeReminder?: boolean };
 
 /** Calls that are already about the chosen organisation, so a screen never has to build the address itself. */
 export interface OrgApi {
@@ -81,7 +81,7 @@ export function UecsProvider({ children }: { children: ReactNode }) {
           return;
         }
         const [me, meta] = await Promise.all([http.get<Me>(t, "/me"), http.get<{ entities: EntityMeta[] }>(t, "/meta")]);
-        if (!cancelled) setState({ kind: "ready", me, entities: meta.entities });
+        if (!cancelled) setState({ kind: "ready", me, entities: meta.entities, codeReminder: !!mfa.firstPass });
       } catch (e) {
         if (cancelled) return;
         if (e instanceof Error && "status" in e && (e as { status: number }).status === 401) return signOut();
