@@ -10,6 +10,8 @@ const nextConfig: NextConfig = {
   // Every page: not to be shown inside another site, no guessing of file types, no referrer leaked, and no access to device features the app never uses.
   async headers() {
     return [
+      // The service worker is always checked afresh, so a new version of the app reaches people.
+      { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }, { key: "Service-Worker-Allowed", value: "/" }] },
       {
         source: "/:path*",
         headers: [
