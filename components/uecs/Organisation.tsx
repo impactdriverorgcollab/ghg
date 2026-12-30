@@ -5,6 +5,7 @@ import { Alert, Button, CheckboxField, SelectField, TextAreaField, TextField } f
 import { DataCard } from "./Account";
 import { OnboardingToggle } from "./Onboarding";
 import { Card, Facts, Loaded, Notice, PageTitle, Pill, Table, Td, useLoad } from "./kit";
+import { PackageCard } from "./Packages";
 import { useUecs } from "./UecsContext";
 import { formatDate, UecsFailure, words } from "@/lib/uecs";
 
@@ -35,6 +36,7 @@ export function Setup() {
             <Card title="Plan">
               <Facts items={[{ label: "Package", value: words(o.package) }, { label: "Status", value: <Pill status={o.status} /> }]} />
             </Card>
+            <PackageCard />
             <Card title="Company details">
               <SetupForm org={o} onSaved={load} />
             </Card>

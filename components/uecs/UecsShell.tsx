@@ -12,6 +12,7 @@ import { getUser } from "@/lib/session";
 import { formatDate, UECS_NAME } from "@/lib/uecs";
 import { Notice } from "./kit";
 import { MfaGate } from "./Mfa";
+import { COPY_EVENT } from "@/lib/offline";
 import { UecsProvider, useUecs } from "./UecsContext";
 
 interface NavItem {
@@ -21,6 +22,8 @@ interface NavItem {
   /** Shown only to people who hold at least one of these permissions. */
   needs?: string[];
   platformOnly?: boolean;
+  /** Shown only when the organisation's package includes this. */
+  feature?: string;
 }
 
 const PUBLIC_PATHS = ["/uecs/sign-in", "/uecs/sign-up", "/uecs/forgot-password", "/uecs/join", "/uecs/terms", "/uecs/privacy"];
@@ -31,8 +34,8 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
     items: [
       { name: "Dashboard", href: "/uecs", icon: HomeIcon },
       { name: "Compliance calendar", href: "/uecs/calendar", icon: ClipboardCheckIcon },
-      { name: "Trends", href: "/uecs/trends", icon: ChartBarIcon, needs: ["dashboard.view"] },
-      { name: "Map", href: "/uecs/map", icon: BuildingIcon, needs: ["view.all"] },
+      { name: "Trends", href: "/uecs/trends", icon: ChartBarIcon, needs: ["dashboard.view"], feature: "analytics" },
+      { name: "Map", href: "/uecs/map", icon: BuildingIcon, needs: ["view.all"], feature: "map" },
     ],
   },
   {
@@ -42,11 +45,11 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
       { name: "Applicability", href: "/uecs/applicability", icon: FlagIcon, needs: ["view.all", "applicability.assess"] },
       { name: "Obligations", href: "/uecs/obligations", icon: ClipboardCheckIcon },
       { name: "Permits", href: "/uecs/permits", icon: DocumentIcon, needs: ["view.all"] },
-      { name: "Audits and inspections", href: "/uecs/audits", icon: ClipboardCheckIcon, needs: ["view.all"] },
-      { name: "Non-compliances", href: "/uecs/non-compliances", icon: AlertIcon },
-      { name: "Corrective actions", href: "/uecs/actions", icon: AlertIcon },
-      { name: "Correspondence", href: "/uecs/correspondence", icon: DocumentIcon, needs: ["view.all"] },
-      { name: "Submissions", href: "/uecs/submissions", icon: UploadIcon, needs: ["view.all"] },
+      { name: "Audits and inspections", href: "/uecs/audits", icon: ClipboardCheckIcon, needs: ["view.all"], feature: "audits" },
+      { name: "Non-compliances", href: "/uecs/non-compliances", icon: AlertIcon, feature: "correctiveActions" },
+      { name: "Corrective actions", href: "/uecs/actions", icon: AlertIcon, feature: "correctiveActions" },
+      { name: "Correspondence", href: "/uecs/correspondence", icon: DocumentIcon, needs: ["view.all"], feature: "submissions" },
+      { name: "Submissions", href: "/uecs/submissions", icon: UploadIcon, needs: ["view.all"], feature: "submissions" },
     ],
   },
   {
@@ -74,6 +77,7 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
     items: [
       { name: "Customers", href: "/uecs/admin", icon: BuildingIcon, platformOnly: true },
       { name: "Library keeping", href: "/uecs/admin/library", icon: DocumentIcon, platformOnly: true },
+      { name: "Packages", href: "/uecs/admin/packages", icon: FolderIcon, platformOnly: true },
     ],
   },
 ];
@@ -120,14 +124,27 @@ function FrameInner({ children }: { children: ReactNode }) {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [isExpanded]);
+  const [copyFrom, setCopyFrom] = useState<number | null>(null);
+  useEffect(() => {
+    const onCopy = (e: Event) => setCopyFrom((e as CustomEvent<{ savedAt: number }>).detail.savedAt);
+    const onOnline = () => setCopyFrom(null);
+    window.addEventListener(COPY_EVENT, onCopy);
+    window.addEventListener("online", onOnline);
+    return () => {
+      window.removeEventListener(COPY_EVENT, onCopy);
+      window.removeEventListener("online", onOnline);
+    };
+  }, []);
   const ready = state.kind === "ready";
   const orgs = ready ? state.me.organisations : [];
   const platform = ready && state.me.platformAdmin;
+  const features = org?.packageInfo?.features;
   const allowed = canOpen(pathname, can, platform);
+  const missing = notIncluded(pathname, features);
 
   return (
     <div className="relative flex h-dvh overflow-hidden bg-canvas tracking-snug text-gray-900">
-      <Sidebar isExpanded={isExpanded} onToggle={() => setIsExpanded((v) => !v)} onSignOut={signOut} platform={platform} hasOrg={!!org} />
+      <Sidebar isExpanded={isExpanded} onToggle={() => setIsExpanded((v) => !v)} onSignOut={signOut} platform={platform} hasOrg={!!org} features={features} />
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <Header
           email={email}
@@ -163,11 +180,12 @@ function FrameInner({ children }: { children: ReactNode }) {
                 </div>
               </div>
             )}
+            {ready && copyFrom !== null && <Notice tone="warn">You are offline. This is the copy saved on {formatDate(new Date(copyFrom).toISOString().slice(0, 10))} at {new Date(copyFrom).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}. Nothing can be changed until you are back online.</Notice>}
             {ready && state.codeReminder && <Notice tone="warn">Set up your sign-in code. Next time you sign in you will be asked for a 6 digit code from an authenticator app. <Link href="/uecs/account" className="font-semibold underline underline-offset-2">Set it up now</Link></Notice>}
             {ready && org?.access_ends_on && <Notice tone="warn">Your access to {org.name} ends on {formatDate(org.access_ends_on)}. Ask an administrator if you need more time.</Notice>}
             {ready && org?.status === "suspended" && <Notice tone="warn">This organisation is suspended. You can read everything, but nothing can be changed until Impact Driver lifts the suspension.</Notice>}
             {ready && !org && !(platform && pathname.startsWith("/uecs/admin")) && <NoOrganisation platform={platform} />}
-            {ready && (org || (platform && pathname.startsWith("/uecs/admin"))) && (allowed ? children : <NoAccess />)}
+            {ready && (org || (platform && pathname.startsWith("/uecs/admin"))) && (missing ? <NotIncluded what={missing} plan={org?.packageInfo?.name ?? "current"} /> : allowed ? children : <NoAccess />)}
           </div>
         </main>
       </div>
@@ -182,6 +200,24 @@ export function canOpen(pathname: string, can: (...p: string[]) => boolean, plat
   if (!best) return true;
   if (best.platformOnly) return platform;
   return !best.needs || can(...best.needs);
+}
+
+/** The name of the menu item, when the address belongs to something the organisation's package does not include. */
+export function notIncluded(pathname: string, features?: Record<string, boolean>) {
+  if (!features) return null;
+  const items = GROUPS.flatMap((g) => g.items).filter((i) => i.feature && (pathname === i.href || pathname.startsWith(i.href + "/")));
+  const best = items.sort((a, b) => b.href.length - a.href.length)[0];
+  return best && features[best.feature!] === false ? best.name : null;
+}
+
+function NotIncluded({ what, plan }: { what: string; plan: string }) {
+  return (
+    <div className="max-w-md space-y-3">
+      <h1 className="text-2xl font-semibold tracking-tight text-gray-900">{what} is not in your package</h1>
+      <p className="text-base text-gray-700">Your {plan} package does not include it. Records you already made stay as they are. To add it, ask Impact Driver to change your package.</p>
+      <Link href="/uecs" className="inline-flex min-h-11 items-center font-semibold underline underline-offset-2">Go to the dashboard</Link>
+    </div>
+  );
 }
 
 function NoAccess() {
@@ -208,13 +244,13 @@ function PageSkeleton() {
   );
 }
 
-function Sidebar({ isExpanded, onToggle, onSignOut, platform, hasOrg }: { isExpanded: boolean; onToggle: () => void; onSignOut: () => void; platform: boolean; hasOrg: boolean }) {
+function Sidebar({ isExpanded, onToggle, onSignOut, platform, hasOrg, features }: { isExpanded: boolean; onToggle: () => void; onSignOut: () => void; platform: boolean; hasOrg: boolean; features?: Record<string, boolean> }) {
   const pathname = usePathname();
   const { can } = useUecs();
   const { bind, node, hide } = useRailTip(!isExpanded);
   const groups = GROUPS.map((g) => ({
     ...g,
-    items: g.items.filter((i) => (i.platformOnly ? platform : hasOrg && (!i.needs || can(...i.needs)))),
+    items: g.items.filter((i) => (i.platformOnly ? platform : hasOrg && (!i.needs || can(...i.needs)) && !(i.feature && features?.[i.feature] === false))),
   })).filter((g) => g.items.length > 0);
   return (
     <>

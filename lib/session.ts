@@ -34,6 +34,8 @@ export function getUser(): StoredUser | null {
 }
 
 export function clearSession() {
+  // offline copies belong to the session that made them
+  if (typeof indexedDB !== "undefined") void import("./offline").then((m) => m.forgetAll());
   for (const store of [window.localStorage, window.sessionStorage]) {
     store.removeItem(TOKEN_KEY);
     store.removeItem(USER_KEY);

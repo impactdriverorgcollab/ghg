@@ -10,11 +10,14 @@ describe("installable app", () => {
     for (const icon of m.icons ?? []) expect(() => readFileSync(`public${icon.src}`)).not.toThrow();
   });
 
-  it("never stores pages or answers from the server, only the app's own built files", () => {
+  it("never stores answers from the server, and keeps page shells only when offline use is switched on", () => {
     const sw = readFileSync("public/sw.js", "utf8");
     expect(sw).toContain('"/_next/static/"');
     expect(sw).not.toMatch(/\/api\//);
-    // the only thing put in a cache is a built file or a precached shell file
-    expect(sw.match(/cache\.put\(/g)?.length).toBe(1);
+    // the only things put in a cache: built files, the precached notice, the flag, and page shells behind the offline switch
+    expect(sw.match(/\.put\(/g)?.length).toBe(3);
+    expect(sw).toMatch(/if \(res\.ok && url\.pathname\.startsWith\("\/uecs"\) && \(await offlineIsOn\(\)\)\)/);
+    // signing out, or the package dropping offline use, removes every kept page
+    expect(sw).toMatch(/data\.type === "clear"/);
   });
 });

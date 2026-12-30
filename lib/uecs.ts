@@ -1,4 +1,5 @@
 import { ApiFailure } from "./api";
+import { announceCopy, recall, remember } from "./offline";
 
 /** Calls to the ID-UECS compliance platform (/api/v1/uecs). It shares sign-in with the rest of the platform. */
 const API = process.env.NEXT_PUBLIC_API_URL ?? "";
@@ -67,8 +68,26 @@ export async function requestPasswordReset(email: string) {
   }
 }
 
+/** A read. When the server cannot be reached and the package allows offline use, the copy kept from the last visit is shown instead. */
+async function read<T>(t: string, path: string): Promise<T> {
+  try {
+    const body = await call<T>(t, path);
+    void remember(path, body);
+    return body;
+  } catch (e) {
+    if (e instanceof UecsFailure && e.status === 0) {
+      const copy = await recall(path);
+      if (copy) {
+        announceCopy(copy.savedAt);
+        return copy.body as T;
+      }
+    }
+    throw e;
+  }
+}
+
 export const http = {
-  get: <T,>(t: string, path: string) => call<T>(t, path),
+  get: <T,>(t: string, path: string) => read<T>(t, path),
   post: <T,>(t: string, path: string, body?: unknown) => call<T>(t, path, { method: "POST", body: JSON.stringify(body ?? {}) }),
   put: <T,>(t: string, path: string, body?: unknown) => call<T>(t, path, { method: "PUT", body: JSON.stringify(body ?? {}) }),
   del: <T,>(t: string, path: string) => call<T>(t, path, { method: "DELETE" }),
@@ -89,6 +108,8 @@ export interface MyOrg {
   permissions: string[];
   /** The last day of access, for an outside person with time-limited access. */
   access_ends_on?: string | null;
+  /** What this organisation's package includes. */
+  packageInfo?: { name: string; features: Record<string, boolean>; offlineDays: number };
 }
 export interface Me {
   userId: string;

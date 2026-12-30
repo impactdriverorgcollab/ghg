@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { clearSession, getToken } from "@/lib/session";
+import { forgetIfSignedOut, remember, setOfflineDays } from "@/lib/offline";
 import { fetchFile, http, type EntityMeta, type Me, type MyOrg } from "@/lib/uecs";
 
 export interface MfaStatus { required: boolean; enrolled: boolean; verified: boolean; pending: boolean; canTurnOff: boolean; recoveryCodesLeft: number; firstPass?: boolean }
@@ -68,6 +69,7 @@ export function UecsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const t = getToken();
     if (!t) {
+      void forgetIfSignedOut();
       router.replace(`/uecs/sign-in?redirect=${encodeURIComponent(window.location.pathname)}`);
       return;
     }
@@ -81,6 +83,11 @@ export function UecsProvider({ children }: { children: ReactNode }) {
           return;
         }
         const [me, meta] = await Promise.all([http.get<Me>(t, "/me"), http.get<{ entities: EntityMeta[] }>(t, "/meta")]);
+        // what the package allows decides whether anything may be kept on this device
+        await setOfflineDays(Math.max(0, ...me.organisations.map((o) => o.packageInfo?.offlineDays ?? 0)));
+        void remember("/mfa/status", mfa);
+        void remember("/me", me);
+        void remember("/meta", meta);
         if (!cancelled) setState({ kind: "ready", me, entities: meta.entities, codeReminder: !!mfa.firstPass });
       } catch (e) {
         if (cancelled) return;
