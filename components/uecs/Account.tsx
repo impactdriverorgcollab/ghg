@@ -285,6 +285,8 @@ export function UecsPrivacy() {
       <P>A company administrator can download a full copy of the company&apos;s data and can ask for it to be deleted. Some regulatory records may have to be kept for a period set by law, so each deletion request is handled with the company by Impact Driver. To ask about your personal details, write to em.platform@impactdriver.org.</P>
       <H>The map</H>
       <P>The map screen loads its background pictures from a map provider. To do that, your browser tells the provider which area you are looking at. Your company&apos;s records, and the names of your places, are not sent to the provider.</P>
+      <H>Reading help</H>
+      <P>If your company allows it in its settings, and Impact Driver has switched it on, an uploaded permit can be sent to an outside reading service (an artificial intelligence provider) so the system can suggest its conditions. This is off unless both are on. Only the document you choose is sent. The provider is not told your company or user details by us. Suggestions are never saved without a person checking them, and each use is recorded in the history without the content.</P>
       <H>Email</H>
       <P>Notices are also sent by email from em.platform@impactdriver.org. Each person can choose which kinds of notice they receive, in the Notifications screen.</P>
     </LegalPage>

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { Alert, Button, TextAreaField } from "@/components/ui/form";
 import { BackLink, Card, Empty, EntityForm, Evidence, Facts, FilterSelect, Loaded, Notice, Pager, PageTitle, Pill, SearchBar, Steps, Table, Td, Timeline, useLoad } from "./kit";
+import { ReadPermitCard } from "./Assist";
 import { useUecs } from "./UecsContext";
 import { formatDate, words, type Page, type Row } from "@/lib/uecs";
 
@@ -120,6 +121,7 @@ export function PermitDetail({ id }: { id: string }) {
                 {adding && <div className="mt-4"><EntityForm entity="permit_conditions" fixed={{ permitId: id }} onCancel={() => setAdding(false)} onSaved={() => { setAdding(false); reloadConds(); }} /></div>}
               </Card>
               <EvidenceCard entityType="permit" id={id} canUpload={can("documents.upload", "documents.manage")} category="permits_approvals" />
+              <ReadPermitCard permitId={id} onAdded={reloadConds} />
             </div>
           );
         }}

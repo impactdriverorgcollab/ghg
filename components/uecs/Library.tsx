@@ -6,6 +6,7 @@ import { useState } from "react";
 import { BackLink, Card, Empty, Facts, FilterSelect, Loaded, Notice, Pager, PageTitle, Pill, SearchBar, Table, Td, useLoad } from "./kit";
 import { AssessmentForm } from "./Applicability";
 import { Button } from "@/components/ui/form";
+import { ChangeSummaryCard } from "./Assist";
 import { useUecs } from "./UecsContext";
 import { formatDate, words, type Page } from "@/lib/uecs";
 
@@ -93,7 +94,8 @@ interface RequirementDetail extends Requirement {
 }
 
 export function RequirementDetail({ id }: { id: string }) {
-  const { api, can } = useUecs();
+  const { api, can, state } = useUecs();
+  const staff = state.kind === "ready" && state.me.platformAdmin;
   const [assessing, setAssessing] = useState(false);
   const [res, reload] = useLoad(() => api.root.get<RequirementDetail>(`/library/requirements/${id}`), [id]);
   const [mine, reloadMine] = useLoad(() => api.get<Page<{ id: string; requirementKey: string; assetLabel: string | null; status: string; approvalState: string; needsReassessment: boolean }>>(`/applicability?limit=100`), [id]);
@@ -139,6 +141,7 @@ export function RequirementDetail({ id }: { id: string }) {
                 </ul>
               </Card>
             )}
+            {staff && r.version > 1 && <ChangeSummaryCard requirementId={id} />}
             <Card title="Your decisions">
               <Loaded resource={mine} reload={reloadMine}>
                 {(m) => {

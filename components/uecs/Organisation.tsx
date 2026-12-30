@@ -59,6 +59,7 @@ function SetupForm({ org, onSaved }: { org: OrgInfo; onSaved: () => void }) {
     contactPhone: org.contactPhone ?? "",
   });
   const [requireMfa, setRequireMfa] = useState(org.settings?.requireMfa === true);
+  const [aiAssist, setAiAssist] = useState(org.settings?.aiAssist === true);
   const [done, setDone] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -69,7 +70,7 @@ function SetupForm({ org, onSaved }: { org: OrgInfo; onSaved: () => void }) {
     setError("");
     setDone(false);
     try {
-      await api.put("", { ...values, settings: { ...(org.settings ?? {}), requireMfa } });
+      await api.put("", { ...values, settings: { ...(org.settings ?? {}), requireMfa, aiAssist } });
       setDone(true);
       onSaved();
       reload();
@@ -94,6 +95,7 @@ function SetupForm({ org, onSaved }: { org: OrgInfo; onSaved: () => void }) {
       </div>
       <TextAreaField label="Address" name="address" optional value={values.address} onChange={set("address")} />
       <CheckboxField label="Ask everyone in this organisation for a sign-in code (administrators are always asked)" checked={requireMfa} onChange={setRequireMfa} />
+      <CheckboxField label="Let the system read uploaded permits to suggest their conditions. The document is sent to an outside reading service. Suggestions are never saved without your check." checked={aiAssist} onChange={setAiAssist} />
       <div className="max-w-48">
         <Button type="submit" loading={busy} loadingLabel="Saving">
           Save changes
